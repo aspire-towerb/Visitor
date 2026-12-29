@@ -18,8 +18,13 @@
         }
         @media print {
             .no-print { display: none !important; }
-            body { background: white !important; }
+            body { background: white !important; padding: 0 !important; }
             .print-shadow-none { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
+            /* ซ่อนส่วนอื่นเมื่ออยู่ในโหมดพิมพ์รายงานสรุป */
+            body.printing-report #main-app-container { display: none !important; }
+            body.printing-report #printable-summary-report { display: block !important; }
+            /* ซ่อนรายงานสรุปเมื่ออยู่ในโหมดพิมพ์ใบเสร็จปกติ */
+            body:not(.printing-report) #printable-summary-report { display: none !important; }
         }
         .fade-in {
             animation: fadeIn 0.25s ease-out;
@@ -35,7 +40,7 @@
     <!-- Toast / Message Box (แทน alert) -->
     <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none no-print"></div>
 
-    <div class="max-w-4xl mx-auto">
+    <div id="main-app-container" class="max-w-4xl mx-auto">
         <!-- Header & Staff Login Toggle -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 no-print">
             <div class="flex items-center gap-3">
@@ -75,6 +80,11 @@
                     <i data-lucide="send" class="w-4 h-4"></i>
                     ส่งสรุปรายงาน Telegram ทันที
                 </button>
+                <button type="button" onclick="printSummaryReport()"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl shadow-sm transition-colors">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    พิมพ์รายงานสรุป
+                </button>
             </div>
             <!-- แถบสถานะระบบส่งรายงานอัตโนมัติ -->
             <div id="auto-report-status" class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-xs text-slate-600">
@@ -101,6 +111,18 @@
                                 <i data-lucide="hash" class="w-4 h-4"></i>
                             </div>
                             <input type="text" id="plate-number" required placeholder="เช่น 1กก 1234 กทม."
+                                class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-slate-800 font-medium">
+                        </div>
+                    </div>
+
+                    <!-- เลขห้องชุดที่มาติดต่อ -->
+                    <div>
+                        <label for="room-number" class="block text-sm font-medium text-slate-700 mb-1.5">เลขห้องชุดที่มาติดต่อ</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <i data-lucide="door-open" class="w-4 h-4"></i>
+                            </div>
+                            <input type="text" id="room-number" placeholder="เช่น 123/45 หรือ A-502 (ถ้ามี)"
                                 class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-slate-800 font-medium">
                         </div>
                     </div>
@@ -281,6 +303,10 @@
                             <span id="res-plate" class="font-bold text-slate-900 text-base">-</span>
                         </div>
                         <div class="flex justify-between text-sm">
+                            <span class="text-slate-500">ห้องชุดที่มาติดต่อ</span>
+                            <span id="res-room" class="font-medium text-slate-700">-</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
                             <span class="text-slate-500">ประเภทรถ</span>
                             <span id="res-vehicle-type" class="font-medium text-slate-700">-</span>
                         </div>
@@ -338,7 +364,13 @@
                             <i data-lucide="bar-chart-3" class="w-4 h-4 text-blue-600"></i>
                             สรุปยอดวันนี้ (ในเครื่องนี้)
                         </h3>
-                        <button type="button" onclick="clearTodayHistory()" class="text-xs text-rose-500 hover:underline">ล้างประวัติ</button>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="printSummaryReport()" class="text-xs text-blue-600 hover:underline font-medium inline-flex items-center gap-1">
+                                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                                พิมพ์สรุป
+                            </button>
+                            <button type="button" onclick="clearTodayHistory()" class="text-xs text-rose-500 hover:underline">ล้างประวัติ</button>
+                        </div>
                     </div>
                     <div class="grid grid-cols-3 gap-2 text-center">
                         <div class="bg-slate-50 rounded-2xl p-3">
@@ -358,30 +390,83 @@
             </div>
         </div>
 
-        <!-- History Table -->
-        <div class="mt-6 bg-white rounded-3xl shadow-md border border-slate-100 p-5 sm:p-6 no-print">
-            <h3 class="text-base font-semibold text-slate-800 mb-4 flex items-center gap-2">
-                <i data-lucide="history" class="w-5 h-5 text-slate-500"></i>
-                ประวัติการคำนวณล่าสุด (บันทึกทั้งจอดฟรีและเสียเงิน)
-            </h3>
+        <!-- ประวัติการคำนวณล่าสุด -->
+        <div class="mt-6 bg-white rounded-3xl shadow-md border border-slate-100 overflow-hidden no-print">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+                    <i data-lucide="history" class="w-4 h-4 text-blue-600"></i>
+                    ประวัติการคำนวณล่าสุด
+                </h3>
+                <span class="text-xs text-slate-400">แสดงสูงสุด 30 รายการ</span>
+            </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-left">
-                    <thead class="text-xs text-slate-500 uppercase bg-slate-50 rounded-xl">
+                    <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-100">
                         <tr>
-                            <th class="px-4 py-3 rounded-l-xl">ทะเบียน</th>
-                            <th class="px-4 py-3">เข้า - ออก</th>
-                            <th class="px-4 py-3">ระยะเวลา</th>
-                            <th class="px-4 py-3">เงื่อนไข / คูปอง</th>
-                            <th class="px-4 py-3 text-right">ค่าจอด</th>
-                            <th class="px-4 py-3 text-center rounded-r-xl">Sheet</th>
+                            <th class="px-4 py-3 font-medium">ทะเบียน / ประเภท</th>
+                            <th class="px-4 py-3 font-medium">เวลาเข้า - ออก</th>
+                            <th class="px-4 py-3 font-medium">ระยะเวลา</th>
+                            <th class="px-4 py-3 font-medium">เงื่อนไข / คูปอง</th>
+                            <th class="px-4 py-3 font-medium text-right">ค่าจอด</th>
+                            <th class="px-4 py-3 font-medium text-center">Google Sheet</th>
                         </tr>
                     </thead>
-                    <tbody id="history-tbody" class="divide-y divide-slate-100">
-                        <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-slate-400">ยังไม่มีประวัติการคำนวณ</td>
-                        </tr>
-                    </tbody>
+                    <tbody id="history-tbody" class="divide-y divide-slate-100"></tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- พื้นที่สำหรับพิมพ์รายงานสรุปประจำวัน (ซ่อนในหน้าจอปกติ) -->
+    <div id="printable-summary-report" class="hidden max-w-4xl mx-auto p-6 bg-white text-slate-800">
+        <div class="text-center border-b-2 border-slate-800 pb-4 mb-5">
+            <h1 class="text-2xl font-bold text-slate-900">รายงานสรุปค่าจอดรถประจำวัน</h1>
+            <p class="text-sm text-slate-600 mt-1" id="print-report-date">วันที่: -</p>
+            <p class="text-xs text-slate-500 mt-0.5" id="print-report-time">พิมพ์เมื่อ: -</p>
+        </div>
+
+        <div class="grid grid-cols-4 gap-3 mb-6 text-center">
+            <div class="border border-slate-300 rounded-xl p-3">
+                <span class="block text-xs text-slate-500">รถทั้งหมด (คัน)</span>
+                <span id="print-stat-total" class="text-xl font-bold text-slate-900">0</span>
+            </div>
+            <div class="border border-slate-300 rounded-xl p-3">
+                <span class="block text-xs text-slate-500">จอดฟรี (คัน)</span>
+                <span id="print-stat-free" class="text-xl font-bold text-emerald-700">0</span>
+            </div>
+            <div class="border border-slate-300 rounded-xl p-3">
+                <span class="block text-xs text-slate-500">เสียเงิน (คัน)</span>
+                <span id="print-stat-paid" class="text-xl font-bold text-blue-700">0</span>
+            </div>
+            <div class="border border-slate-300 rounded-xl p-3">
+                <span class="block text-xs text-slate-500">ยอดรวมสุทธิ (บาท)</span>
+                <span id="print-stat-income" class="text-xl font-bold text-slate-900">0</span>
+            </div>
+        </div>
+
+        <table class="w-full text-xs text-left border-collapse border border-slate-300">
+            <thead>
+                <tr class="bg-slate-100">
+                    <th class="border border-slate-300 px-2.5 py-2 text-center">#</th>
+                    <th class="border border-slate-300 px-2.5 py-2">ทะเบียน / ประเภท</th>
+                    <th class="border border-slate-300 px-2.5 py-2">ห้องชุด</th>
+                    <th class="border border-slate-300 px-2.5 py-2">เวลาเข้า - ออก</th>
+                    <th class="border border-slate-300 px-2.5 py-2">ระยะเวลา</th>
+                    <th class="border border-slate-300 px-2.5 py-2">เงื่อนไข / คูปอง</th>
+                    <th class="border border-slate-300 px-2.5 py-2 text-right">ค่าจอด (บ.)</th>
+                </tr>
+            </thead>
+            <tbody id="print-report-tbody"></tbody>
+        </table>
+
+        <div class="mt-8 flex justify-between text-xs text-slate-600 pt-6">
+            <div class="text-center w-48">
+                <div class="border-b border-slate-400 h-8 mb-1"></div>
+                <p>ลงชื่อเจ้าหน้าที่ผู้จัดทำรายงาน</p>
+            </div>
+            <div class="text-center w-48">
+                <div class="border-b border-slate-400 h-8 mb-1"></div>
+                <p>ลงชื่อผู้ตรวจสอบ / หัวหน้างาน</p>
             </div>
         </div>
     </div>
@@ -405,6 +490,31 @@
             <div class="flex gap-2">
                 <button type="button" onclick="verifyStaffLogin()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors">เข้าสู่ระบบ</button>
                 <button type="button" onclick="closeStaffLoginModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors">ยกเลิก</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: เลือกวันที่พิมพ์รายงานสรุป -->
+    <div id="print-date-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="calendar-search" class="w-5 h-5 text-blue-600"></i>
+                    เลือกวันที่พิมพ์รายงาน
+                </h3>
+                <button type="button" onclick="closePrintDateModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">กรุณาเลือกวันที่ที่ต้องการพิมพ์รายงานสรุปค่าจอดรถ</p>
+            <input type="date" id="print-target-date"
+                class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl mb-5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500 outline-none">
+            <div class="flex gap-2">
+                <button type="button" onclick="confirmPrintSummaryReport()" class="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl transition-colors">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    พิมพ์รายงาน
+                </button>
+                <button type="button" onclick="closePrintDateModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors">ยกเลิก</button>
             </div>
         </div>
     </div>
@@ -760,6 +870,7 @@
         async function handleCalculate(e) {
             e.preventDefault();
             const plate = document.getElementById('plate-number').value.trim().toUpperCase();
+            const roomNumber = document.getElementById('room-number').value.trim() || '-';
             const vehicleType = document.querySelector('input[name="vehicle-type"]:checked')?.value || 'car';
             const vehicleTypeText = vehicleType === 'motorcycle' ? 'รถจักรยานยนต์' : 'รถยนต์';
 
@@ -871,6 +982,7 @@
                 dateKey: formatDateInput(now),
                 receiptNo,
                 plate,
+                roomNumber,
                 vehicleType: vehicleTypeText,
                 inTime: inFormatted,
                 outTime: outFormatted,
@@ -892,6 +1004,7 @@
             document.getElementById('res-content').classList.remove('hidden');
             document.getElementById('res-receipt-no').textContent = `เลขที่: ${receiptNo}`;
             document.getElementById('res-plate').textContent = plate;
+            document.getElementById('res-room').textContent = roomNumber;
             document.getElementById('res-vehicle-type').textContent = vehicleTypeText;
             document.getElementById('res-in').textContent = inFormatted;
             document.getElementById('res-out').textContent = outFormatted;
@@ -960,7 +1073,7 @@
                 <tr class="hover:bg-slate-50/80 transition-colors">
                     <td class="px-4 py-3 whitespace-nowrap">
                         <div class="font-semibold text-slate-800">${log.plate}</div>
-                        <div class="text-xs text-slate-500">${log.vehicleType || 'รถยนต์'}</div>
+                        <div class="text-xs text-slate-500">${log.vehicleType || 'รถยนต์'}${log.roomNumber && log.roomNumber !== '-' ? ` • ห้อง ${log.roomNumber}` : ''}</div>
                     </td>
                     <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
                         <div>เข้า: ${log.inTime}</div>
@@ -969,25 +1082,104 @@
                     <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${log.duration}</td>
                     <td class="px-4 py-3 text-xs text-slate-600">
                         <div>${log.condition}</div>
-                        ${log.coupons ? `<div class="text-amber-700">คูปอง: ${log.coupons}</div>` : ''}
+                        ${log.coupons ? `<div class="text-amber-700 font-medium">คูปอง: ${log.coupons}</div>` : ''}
                     </td>
-                    <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${log.amount === 0 ? 'text-emerald-600' : 'text-blue-600'}">
-                        ${log.amount === 0 ? 'ฟรี' : `${log.amount.toLocaleString()} บ.`}
+                    <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${Number(log.amount || 0) === 0 ? 'text-emerald-600' : 'text-blue-600'}">
+                        ${Number(log.amount || 0) === 0 ? 'จอดฟรี' : `${Number(log.amount || 0).toLocaleString()} บ.`}
                     </td>
-                    <td class="px-4 py-3 text-center">
+                    <td class="px-4 py-3 text-center whitespace-nowrap">
                         ${log.savedToSheet
-                            ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-700">บันทึกแล้ว</span>'
-                            : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-500">-</span>'}
+                            ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">บันทึกแล้ว</span>'
+                            : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500">ยังไม่บันทึก</span>'
+                        }
                     </td>
                 </tr>
             `).join('');
         }
 
         function clearTodayHistory() {
-            parkingLogs = [];
+            const todayKey = formatDateInput(new Date());
+            parkingLogs = parkingLogs.filter(l => l.dateKey !== todayKey);
             localStorage.setItem('parkingLogs', JSON.stringify(parkingLogs));
             renderHistoryTable();
-            showMessage('ล้างประวัติในเครื่องเรียบร้อยแล้ว', 'info');
+            showMessage('ล้างประวัติของวันนี้เรียบร้อยแล้ว', 'info');
+        }
+
+        // พิมพ์รายงานสรุปประจำวัน (เปิดหน้าต่างเลือกวันที่ก่อน)
+        function printSummaryReport() {
+            const now = new Date();
+            const dateInput = document.getElementById('print-target-date');
+            if (dateInput) {
+                dateInput.value = formatDateInput(now);
+            }
+            document.getElementById('print-date-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closePrintDateModal() {
+            document.getElementById('print-date-modal').classList.add('hidden');
+        }
+
+        function confirmPrintSummaryReport() {
+            const targetDateKey = document.getElementById('print-target-date').value;
+            if (!targetDateKey) {
+                showMessage('กรุณาเลือกวันที่ที่ต้องการพิมพ์รายงาน', 'warning');
+                return;
+            }
+            closePrintDateModal();
+
+            const now = new Date();
+            const [y, m, d] = targetDateKey.split('-');
+            const targetDisplayDate = `${d}/${m}/${y}`;
+            const targetLogs = parkingLogs.filter(l => l.dateKey === targetDateKey);
+
+            if (targetLogs.length === 0) {
+                showMessage(`ไม่พบรายการจอดรถของวันที่ ${targetDisplayDate}`, 'warning');
+                return;
+            }
+
+            const freeCount = targetLogs.filter(l => Number(l.amount || 0) === 0).length;
+            const paidCount = targetLogs.length - freeCount;
+            const totalIncome = targetLogs.reduce((sum, l) => sum + Number(l.amount || 0), 0);
+
+            document.getElementById('print-report-date').textContent = `ประจำวันที่: ${targetDisplayDate}`;
+            document.getElementById('print-report-time').textContent = `พิมพ์เมื่อ: ${formatDateDisplay(now)} เวลา ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} น.`;
+            document.getElementById('print-stat-total').textContent = targetLogs.length;
+            document.getElementById('print-stat-free').textContent = freeCount;
+            document.getElementById('print-stat-paid').textContent = paidCount;
+            document.getElementById('print-stat-income').textContent = totalIncome.toLocaleString();
+
+            const tbody = document.getElementById('print-report-tbody');
+            tbody.innerHTML = targetLogs.map((log, index) => `
+                <tr>
+                    <td class="border border-slate-300 px-2.5 py-1.5 text-center">${index + 1}</td>
+                    <td class="border border-slate-300 px-2.5 py-1.5">
+                        <div class="font-semibold">${log.plate}</div>
+                        <div class="text-[10px] text-slate-500">${log.vehicleType || 'รถยนต์'}</div>
+                    </td>
+                    <td class="border border-slate-300 px-2.5 py-1.5">${log.roomNumber || '-'}</td>
+                    <td class="border border-slate-300 px-2.5 py-1.5 whitespace-nowrap">
+                        <div>เข้า: ${log.inTime}</div>
+                        <div>ออก: ${log.outTime}</div>
+                    </td>
+                    <td class="border border-slate-300 px-2.5 py-1.5 whitespace-nowrap">${log.duration}</td>
+                    <td class="border border-slate-300 px-2.5 py-1.5">
+                        <div>${log.condition}</div>
+                        ${log.coupons ? `<div class="text-[10px] text-slate-600">คูปอง: ${log.coupons}</div>` : ''}
+                    </td>
+                    <td class="border border-slate-300 px-2.5 py-1.5 text-right font-semibold">
+                        ${Number(log.amount || 0) === 0 ? 'ฟรี' : Number(log.amount || 0).toLocaleString()}
+                    </td>
+                </tr>
+            `).join('');
+
+            document.body.classList.add('printing-report');
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => {
+                    document.body.classList.remove('printing-report');
+                }, 300);
+            }, 100);
         }
 
         // ==========================================
@@ -1157,6 +1349,7 @@
                 dateKey: formatDateInput(now),
                 receiptNo: 'TEST-001',
                 plate: 'ทดสอบระบบ',
+                roomNumber: 'TEST-101',
                 vehicleType: 'รถยนต์',
                 inTime: `${formatDateDisplay(now)} 00:00 น.`,
                 outTime: `${formatDateDisplay(now)} 00:10 น.`,
@@ -1284,13 +1477,14 @@ function doPost(e) {
     let sheet = ss.getSheetByName(SHEET_NAME);
     if (!sheet) {
       sheet = ss.insertSheet(SHEET_NAME);
-      sheet.appendRow(['วันที่', 'เลขที่', 'ทะเบียน', 'ประเภทรถ', 'เวลาเข้า', 'เวลาออก', 'ระยะเวลา', 'เงื่อนไข', 'เลขคูปอง', 'ยอดเงิน', 'สถานะ']);
+      sheet.appendRow(['วันที่', 'เลขที่', 'ทะเบียน', 'เลขห้องชุด', 'ประเภทรถ', 'เวลาเข้า', 'เวลาออก', 'ระยะเวลา', 'เงื่อนไข', 'เลขคูปอง', 'ยอดเงิน', 'สถานะ']);
     }
     const d = JSON.parse(e.postData.contents);
     sheet.appendRow([
       d.dateKey || '',
       d.receiptNo || '',
       d.plate || '',
+      d.roomNumber || '-',
       d.vehicleType || 'รถยนต์',
       d.inTime || '',
       d.outTime || '',
@@ -1312,9 +1506,9 @@ function sendDailySummaryToTelegram() {
   const rows = sheet.getDataRange().getValues().slice(1);
   const today = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd');
   const todayRows = rows.filter(r => r[0] === today);
-  const free = todayRows.filter(r => Number(r[9]) === 0).length;
+  const free = todayRows.filter(r => Number(r[10]) === 0).length;
   const paid = todayRows.length - free;
-  const total = todayRows.reduce((s, r) => s + Number(r[9] || 0), 0);
+  const total = todayRows.reduce((s, r) => s + Number(r[10] || 0), 0);
   const msg = '⏰ สรุปค่าจอดรถ (' + today + ')\\nทั้งหมด: ' + todayRows.length + ' คัน\\nฟรี: ' + free + ' | เสียเงิน: ' + paid + '\\nยอดรวม: ' + total + ' บาท';
   UrlFetchApp.fetch('https://api.telegram.org/bot' + TG_TOKEN + '/sendMessage', {
     method: 'post',

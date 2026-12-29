@@ -3,709 +3,587 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบคำนวณค่าจอดรถ (Parking Fee Calculator)</title>
-    <!-- โหลด Tailwind CSS -->
+    <title>ระบบคำนวณค่าจอดรถอัจฉริยะ</title>
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- โหลดฟอนต์ Prompt เพื่อความสวยงามสำหรับภาษาไทย -->
-    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- โหลด Lucide Icons -->
+    <!-- Google Fonts: Prompt & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         body {
-            font-family: 'Prompt', sans-serif;
-            background-color: #f3f4f6;
+            font-family: 'Prompt', 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+            min-height: 100vh;
         }
-        /* สไตล์สำหรับการพิมพ์ใบเสร็จ */
         @media print {
-            body * {
-                visibility: hidden;
-            }
-            #receipt-section, #receipt-section * {
-                visibility: visible;
-            }
-            #receipt-section {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-                box-shadow: none;
-                border: none;
-            }
-            .no-print {
-                display: none !important;
-            }
+            .no-print { display: none !important; }
+            body { background: white !important; }
+            .print-shadow-none { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
         }
     </style>
 </head>
-<body class="min-h-screen py-6 px-4 sm:px-6 lg:px-8 text-gray-800">
+<body class="text-slate-800 antialiased py-6 px-3 sm:px-6">
 
-    <!-- Container หลัก -->
+    <!-- Toast / Message Box (แทน alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none no-print"></div>
+
     <div class="max-w-4xl mx-auto">
-        <!-- ปุ่มเข้าสู่ระบบเจ้าหน้าที่มุมขวาบน -->
-        <div class="flex justify-end mb-2 no-print">
-            <button type="button" id="btn-staff-login" onclick="openStaffAuthModal()"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/80 hover:bg-white text-gray-500 hover:text-gray-800 text-xs font-medium rounded-lg border border-gray-200 shadow-sm transition-colors">
-                <i data-lucide="lock" class="w-3.5 h-3.5"></i>
-                เฉพาะเจ้าหน้าที่
-            </button>
-            <button type="button" id="btn-staff-logout" onclick="logoutStaff()"
-                class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium rounded-lg border border-emerald-200 shadow-sm transition-colors">
-                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-                ออกจากโหมดเจ้าหน้าที่
-            </button>
+        <!-- Header & Staff Login Toggle -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 no-print">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-200">
+                    <i data-lucide="car-front" class="w-7 h-7"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-900 tracking-tight">ระบบคำนวณค่าจอดรถ</h1>
+                    <p class="text-sm text-slate-500">คำนวณอัตโนมัติ • รูปแบบเวลา 24 ชั่วโมง</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 self-end sm:self-auto">
+                <button id="staff-login-btn" type="button" onclick="openStaffLoginModal()"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-600 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 shadow-sm transition-all">
+                    <i data-lucide="shield-lock" class="w-4 h-4 text-slate-500"></i>
+                    เฉพาะเจ้าหน้าที่
+                </button>
+                <button id="staff-logout-btn" type="button" onclick="logoutStaff()"
+                    class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs sm:text-sm font-medium rounded-xl border border-rose-200 transition-all">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    ออกจากโหมดเจ้าหน้าที่
+                </button>
+            </div>
         </div>
 
-        <!-- Header -->
-        <div class="text-center mb-8">
-            <div class="inline-flex items-center justify-center p-3 bg-blue-600 rounded-2xl text-white shadow-lg mb-3">
-                <i data-lucide="car" class="w-8 h-8"></i>
-            </div>
-            <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">ระบบคำนวณค่าจอดรถ</h1>
-            <p class="text-gray-500 text-sm sm:text-base mt-1">คำนวณค่าบริการอัตโนมัติตามเงื่อนไขตราประทับและคูปองส่วนลด</p>
-            <div id="staff-toolbar" class="hidden mt-4 flex flex-wrap justify-center gap-2 no-print">
+        <!-- Staff Toolbar (ซ่อนจนกว่าจะเข้าสู่ระบบเจ้าหน้าที่) -->
+        <div id="staff-toolbar" class="hidden mb-6 p-4 bg-white/80 backdrop-blur border border-blue-100 rounded-2xl shadow-sm flex flex-col items-center gap-3 no-print fade-in">
+            <div class="flex flex-wrap justify-center gap-2">
                 <button type="button" onclick="openSettingsModal()"
-                    class="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium rounded-xl border border-gray-200 shadow-sm transition-colors">
+                    class="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-xl border border-slate-200 shadow-sm transition-colors">
                     <i data-lucide="settings" class="w-4 h-4 text-blue-600"></i>
                     ตั้งค่า Google Sheet & Telegram
                 </button>
-                <button type="button" onclick="sendTelegramSummaryNow()"
+                <button type="button" onclick="sendTelegramSummaryNow(false)"
                     class="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-medium rounded-xl shadow-sm transition-colors">
                     <i data-lucide="send" class="w-4 h-4"></i>
                     ส่งสรุปรายงาน Telegram ทันที
                 </button>
             </div>
+            <!-- แถบสถานะระบบส่งรายงานอัตโนมัติ -->
+            <div id="auto-report-status" class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-xs text-slate-600">
+                <span id="auto-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                <span id="auto-status-text">กำลังตรวจสอบสถานะส่งอัตโนมัติ...</span>
+            </div>
         </div>
 
-        <!-- กล่องแจ้งเตือน (Custom Toast/Message Box แทน alert()) -->
-        <div id="message-box" class="hidden mb-6 p-4 rounded-xl border flex items-start gap-3 transition-all duration-300 shadow-sm">
-            <i id="message-icon" data-lucide="alert-circle" class="w-5 h-5 mt-0.5 flex-shrink-0"></i>
-            <div class="flex-1 text-sm font-medium" id="message-text"></div>
-            <button onclick="hideMessage()" class="text-gray-400 hover:text-gray-600">
-                <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-        </div>
-
+        <!-- Main Content Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <!-- ฝั่งซ้าย: ฟอร์มกรอกข้อมูล -->
-            <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6">
-                <h2 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2 border-b pb-3">
-                    <i data-lucide="edit-3" class="w-5 h-5 text-blue-600"></i>
+            <!-- Left Column: Input Form -->
+            <div class="lg:col-span-7 bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-100 p-5 sm:p-7 no-print">
+                <h2 class="text-lg font-semibold text-slate-800 mb-5 flex items-center gap-2">
+                    <i data-lucide="clipboard-edit" class="w-5 h-5 text-blue-600"></i>
                     ข้อมูลการจอดรถ
                 </h2>
 
                 <form id="parking-form" onsubmit="handleCalculate(event)" class="space-y-5">
                     <!-- ทะเบียนรถ -->
                     <div>
-                        <label for="license-plate" class="block text-sm font-medium text-gray-700 mb-1.5">
-                            ทะเบียนรถ <span class="text-red-500">*</span>
-                        </label>
+                        <label for="plate-number" class="block text-sm font-medium text-slate-700 mb-1.5">ทะเบียนรถ <span class="text-rose-500">*</span></label>
                         <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                <i data-lucide="credit-card" class="w-4 h-4"></i>
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <i data-lucide="hash" class="w-4 h-4"></i>
                             </div>
-                            <input type="text" id="license-plate" required placeholder="เช่น 1กก 1234 กทม."
-                                class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-base">
+                            <input type="text" id="plate-number" required placeholder="เช่น 1กก 1234 กทม."
+                                class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-slate-800 font-medium">
                         </div>
                     </div>
 
-                    <!-- วันเวลาเข้า - ออก -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1.5">
-                                วัน-เวลา เข้า (24 ชม.) <span class="text-red-500">*</span>
-                            </label>
-                            <div class="flex gap-1.5">
-                                <input type="date" id="entry-date" required
-                                    class="flex-1 min-w-0 px-2.5 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm">
-                                <select id="entry-hour" aria-label="ชั่วโมงเข้า"
-                                    class="w-16 px-1.5 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white text-center"></select>
-                                <span class="self-center font-bold text-gray-400">:</span>
-                                <select id="entry-minute" aria-label="นาทีเข้า"
-                                    class="w-16 px-1.5 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white text-center"></select>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1.5">
-                                วัน-เวลา ออก (24 ชม.) <span class="text-red-500">*</span>
-                            </label>
-                            <div class="flex gap-1.5">
-                                <input type="date" id="exit-date" required
-                                    class="flex-1 min-w-0 px-2.5 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm">
-                                <select id="exit-hour" aria-label="ชั่วโมงออก"
-                                    class="w-16 px-1.5 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white text-center"></select>
-                                <span class="self-center font-bold text-gray-400">:</span>
-                                <select id="exit-minute" aria-label="นาทีออก"
-                                    class="w-16 px-1.5 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white text-center"></select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- เลือกประเภทการคิดเงิน / ส่วนลด -->
-                    <div class="pt-2">
-                        <label class="block text-sm font-medium text-gray-700 mb-2">
-                            เงื่อนไขส่วนลด / ตราประทับ
-                        </label>
-                        <div class="grid grid-cols-1 gap-3">
-                            <!-- ตัวเลือก 1: ไม่มีตราประทับ -->
-                            <label class="relative flex items-start p-3.5 border rounded-xl cursor-pointer hover:bg-gray-50 transition-colors border-gray-200 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/50">
-                                <input type="radio" name="discount-type" value="none" checked onchange="toggleCouponSection()"
-                                    class="mt-1 w-4 h-4 text-blue-600 focus:ring-blue-500 border-gray-300">
-                                <div class="ml-3">
-                                    <span class="block text-sm font-semibold text-gray-900">ไม่มีตราประทับ</span>
-                                    <span class="block text-xs text-gray-500">ฟรี 15 นาทีแรก เกินคิดชั่วโมงละ 50 บาท (เศษของชั่วโมงคิดเป็น 1 ชม.)</span>
-                                </div>
-                            </label>
-
-                            <!-- ตัวเลือก 2: มีตราประทับ -->
-                            <label class="relative flex items-start p-3.5 border rounded-xl cursor-pointer hover:bg-gray-50 transition-colors border-gray-200 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/50">
-                                <input type="radio" name="discount-type" value="stamp" onchange="toggleCouponSection()"
-                                    class="mt-1 w-4 h-4 text-blue-600 focus:ring-blue-500 border-gray-300">
-                                <div class="ml-3">
-                                    <span class="block text-sm font-semibold text-gray-900">มีตราประทับ</span>
-                                    <span class="block text-xs text-gray-500">ฟรี 3 ชั่วโมงแรก ชั่วโมงถัดไปชั่วโมงละ 20 บาท</span>
-                                </div>
-                            </label>
-
-                            <!-- ตัวเลือก 3: ใช้คูปองจอดฟรี -->
-                            <label class="relative flex items-start p-3.5 border rounded-xl cursor-pointer hover:bg-gray-50 transition-colors border-gray-200 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/50">
-                                <input type="radio" name="discount-type" value="coupon" onchange="toggleCouponSection()"
-                                    class="mt-1 w-4 h-4 text-blue-600 focus:ring-blue-500 border-gray-300">
-                                <div class="ml-3">
-                                    <span class="block text-sm font-semibold text-gray-900">ใช้คูปองจอดฟรี (24 ชม./ใบ)</span>
-                                    <span class="block text-xs text-gray-500">ใช้ได้มากกว่า 1 ใบ ส่วนเกินคิดชั่วโมงละ 20 บาท (ต้องระบุเลขคูปองทุกใบ)</span>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-
-                    <!-- ส่วนกรอกหมายเลขคูปอง (ซ่อนไว้เมื่อไม่ได้เลือกคูปอง) -->
-                    <div id="coupon-section" class="hidden bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-3">
+                    <!-- วัน-เวลาเข้า (24 ชม.) -->
+                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200/70 space-y-3">
                         <div class="flex items-center justify-between">
-                            <h3 class="text-sm font-semibold text-amber-900 flex items-center gap-1.5">
-                                <i data-lucide="ticket" class="w-4 h-4 text-amber-600"></i>
-                                รายการหมายเลขคูปอง
-                            </h3>
+                            <span class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+                                <i data-lucide="log-in" class="w-4 h-4 text-emerald-600"></i>
+                                วัน-เวลาเข้า (24 ชม.)
+                            </span>
+                            <button type="button" onclick="setNow('in')" class="text-xs text-blue-600 hover:underline font-medium">ใช้เวลาปัจจุบัน</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input type="date" id="in-date" required class="sm:col-span-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <div class="sm:col-span-2 flex items-center gap-2">
+                                <select id="in-hour" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                                <span class="font-bold text-slate-400">:</span>
+                                <select id="in-minute" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                                <span class="text-xs text-slate-500 shrink-0">น.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- วัน-เวลาออก (24 ชม.) -->
+                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200/70 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+                                <i data-lucide="log-out" class="w-4 h-4 text-rose-500"></i>
+                                วัน-เวลาออก (24 ชม.)
+                            </span>
+                            <button type="button" onclick="setNow('out')" class="text-xs text-blue-600 hover:underline font-medium">ใช้เวลาปัจจุบัน</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input type="date" id="out-date" required class="sm:col-span-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <div class="sm:col-span-2 flex items-center gap-2">
+                                <select id="out-hour" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                                <span class="font-bold text-slate-400">:</span>
+                                <select id="out-minute" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                                <span class="text-xs text-slate-500 shrink-0">น.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- เงื่อนไขตราประทับ -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-2">สถานะตราประทับ (กรณีไม่ใช้คูปอง)</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="relative flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 cursor-pointer hover:bg-blue-50/40 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/60">
+                                <input type="radio" name="stamp" value="yes" checked class="mt-1 text-blue-600 focus:ring-blue-500">
+                                <div>
+                                    <span class="block text-sm font-semibold text-slate-800">มีตราประทับ</span>
+                                    <span class="block text-xs text-slate-500">ฟรี 3 ชม. เกินคิด 20 บ./ชม.</span>
+                                </div>
+                            </label>
+                            <label class="relative flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 cursor-pointer hover:bg-blue-50/40 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/60">
+                                <input type="radio" name="stamp" value="no" class="mt-1 text-blue-600 focus:ring-blue-500">
+                                <div>
+                                    <span class="block text-sm font-semibold text-slate-800">ไม่มีตราประทับ</span>
+                                    <span class="block text-xs text-slate-500">ฟรี 15 นาที เกินคิด 50 บ./ชม.</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- คูปองจอดฟรี 24 ชม. -->
+                    <div class="p-4 bg-amber-50/60 rounded-2xl border border-amber-200/80 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-sm font-semibold text-amber-900 flex items-center gap-1.5">
+                                    <i data-lucide="ticket" class="w-4 h-4 text-amber-600"></i>
+                                    คูปองจอดฟรี (1 ใบ = 24 ชม.)
+                                </h3>
+                                <p class="text-xs text-amber-700/80">ส่วนเกินคิด 20 บาท/ชม. (ต้องกรอกเลขคูปองทุกใบเพื่อตรวจสอบ)</p>
+                            </div>
                             <button type="button" onclick="addCouponField()"
-                                class="text-xs font-medium bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg flex items-center gap-1 transition-colors shadow-sm">
+                                class="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium rounded-xl shadow-sm transition-colors shrink-0">
                                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                                 เพิ่มคูปอง
                             </button>
                         </div>
-                        <p class="text-xs text-amber-700">กรุณากรอกเลขคูปองให้ครบทุกใบที่ใช้งาน และหมายเลขต้องไม่ซ้ำกัน</p>
-                        
-                        <div id="coupon-list" class="space-y-2.5">
-                            <!-- Input คูปองจะถูกสร้างที่นี่ด้วย JS -->
+                        <div id="coupon-list" class="space-y-2">
+                            <!-- ช่องกรอกคูปองจะถูกสร้างด้วย JS -->
                         </div>
                     </div>
 
-                    <!-- ปุ่มดำเนินการ -->
+                    <!-- Buttons -->
                     <div class="flex flex-col sm:flex-row gap-3 pt-2">
                         <button type="submit"
-                            class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
+                            class="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-2xl shadow-lg shadow-blue-200 transition-all active:scale-[0.98]">
                             <i data-lucide="calculator" class="w-5 h-5"></i>
                             คำนวณค่าจอดรถ
                         </button>
                         <button type="button" onclick="resetForm()"
-                            class="sm:w-auto px-5 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium rounded-xl transition-colors flex items-center justify-center gap-2">
-                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-2xl transition-colors">
                             ล้างข้อมูล
                         </button>
                     </div>
                 </form>
             </div>
 
-            <!-- ฝั่งขวา: แสดงผลลัพธ์ / ใบเสร็จ -->
-            <div class="lg:col-span-5">
-                <div id="receipt-section" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6 h-full flex flex-col">
-                    <h2 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2 border-b pb-3">
-                        <i data-lucide="receipt" class="w-5 h-5 text-emerald-600"></i>
-                        สรุปยอดค่าบริการ
-                    </h2>
-
-                    <!-- สถานะเริ่มต้น (ยังไม่ได้คำนวณ) -->
-                    <div id="receipt-empty" class="flex-1 flex flex-col items-center justify-center text-center py-12 text-gray-400">
-                        <i data-lucide="file-text" class="w-16 h-16 stroke-1 mb-3 opacity-50"></i>
-                        <p class="text-sm font-medium">กรอกข้อมูลทางด้านซ้าย<br>แล้วกด "คำนวณค่าจอดรถ"</p>
+            <!-- Right Column: Receipt & Result -->
+            <div class="lg:col-span-5 flex flex-col gap-6">
+                <div id="receipt-card" class="bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-100 p-5 sm:p-7 print-shadow-none">
+                    <div class="flex items-center justify-between border-b border-dashed border-slate-200 pb-4 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">สรุปค่าบริการ</h2>
+                            <p class="text-xs text-slate-500" id="res-receipt-no">เลขที่: รอการคำนวณ</p>
+                        </div>
+                        <span id="res-badge" class="px-3 py-1 bg-slate-100 text-slate-500 text-xs font-semibold rounded-full">
+                            พร้อมใช้งาน
+                        </span>
                     </div>
 
-                    <!-- ผลลัพธ์ใบเสร็จ (แสดงเมื่อคำนวณเสร็จ) -->
-                    <div id="receipt-content" class="hidden flex-1 flex flex-col justify-between space-y-5">
-                        <div class="space-y-4">
-                            <!-- หัวใบเสร็จ -->
-                            <div class="bg-gray-50 rounded-xl p-3.5 border border-gray-100 text-center">
-                                <span class="text-xs text-gray-500 block">หมายเลขทะเบียน</span>
-                                <span id="res-plate" class="text-xl font-bold text-gray-900 tracking-wide">-</span>
-                            </div>
+                    <!-- Empty State -->
+                    <div id="res-empty" class="py-12 text-center text-slate-400 space-y-2">
+                        <i data-lucide="receipt" class="w-12 h-12 mx-auto opacity-30"></i>
+                        <p class="text-sm">กรอกข้อมูลด้านซ้ายแล้วกด "คำนวณค่าจอดรถ"</p>
+                    </div>
 
-                            <!-- รายละเอียดเวลา -->
-                            <div class="space-y-2 text-sm">
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">เวลาเข้า:</span>
-                                    <span id="res-entry" class="font-medium text-gray-800">-</span>
-                                </div>
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">เวลาออก:</span>
-                                    <span id="res-exit" class="font-medium text-gray-800">-</span>
-                                </div>
-                                <div class="flex justify-between pt-2 border-t border-dashed border-gray-200">
-                                    <span class="text-gray-600 font-medium">ระยะเวลาจอดรวม:</span>
-                                    <span id="res-duration" class="font-semibold text-blue-600">-</span>
-                                </div>
-                            </div>
-
-                            <!-- รายละเอียดการคิดเงิน -->
-                            <div class="bg-blue-50/50 rounded-xl p-4 border border-blue-100 space-y-2.5 text-sm">
-                                <div class="flex justify-between items-center">
-                                    <span class="text-gray-600">เงื่อนไขที่ใช้:</span>
-                                    <span id="res-type" class="font-semibold px-2.5 py-0.5 rounded-full text-xs bg-blue-100 text-blue-800">-</span>
-                                </div>
-                                
-                                <!-- แสดงรายการคูปองที่ใช้ -->
-                                <div id="res-coupon-box" class="hidden pt-2 border-t border-blue-200/50">
-                                    <span class="text-xs text-gray-500 block mb-1.5">คูปองที่ตรวจสอบแล้ว (<span id="res-coupon-count">0</span> ใบ / ฟรี <span id="res-coupon-hours">0</span> ชม.):</span>
-                                    <div id="res-coupon-tags" class="flex flex-wrap gap-1.5"></div>
-                                </div>
-
-                                <div class="pt-2 border-t border-blue-200/50 text-xs text-gray-600 leading-relaxed" id="res-calculation-detail">
-                                    -
-                                </div>
-                            </div>
+                    <!-- Result Content -->
+                    <div id="res-content" class="hidden space-y-4 fade-in">
+                        <div class="flex justify-between text-sm">
+                            <span class="text-slate-500">ทะเบียนรถ</span>
+                            <span id="res-plate" class="font-bold text-slate-900 text-base">-</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="text-slate-500">เวลาเข้า</span>
+                            <span id="res-in" class="font-medium text-slate-700">-</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="text-slate-500">เวลาออก</span>
+                            <span id="res-out" class="font-medium text-slate-700">-</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="text-slate-500">ระยะเวลาจอดรวม</span>
+                            <span id="res-duration" class="font-semibold text-blue-600">-</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="text-slate-500">เงื่อนไขที่ใช้</span>
+                            <span id="res-condition" class="font-medium text-slate-700 text-right">-</span>
+                        </div>
+                        <div id="res-coupon-row" class="hidden flex justify-between text-sm gap-4">
+                            <span class="text-slate-500 shrink-0">เลขคูปองที่ใช้</span>
+                            <span id="res-coupons" class="font-medium text-amber-700 text-right break-all">-</span>
                         </div>
 
-                        <!-- ยอดรวมสุทธิ -->
-                        <div class="pt-4 border-t-2 border-gray-100">
-                            <div class="flex items-end justify-between mb-4">
-                                <span class="text-gray-600 font-medium">ยอดที่ต้องชำระทั้งหมด</span>
+                        <div class="border-t border-dashed border-slate-200 pt-4 mt-4">
+                            <div class="flex items-end justify-between">
+                                <span class="text-sm font-medium text-slate-600">ยอดชำระสุทธิ</span>
                                 <div class="text-right">
-                                    <span id="res-total" class="text-3xl font-bold text-emerald-600">0</span>
-                                    <span class="text-sm font-medium text-gray-500 ml-1">บาท</span>
+                                    <span id="res-amount" class="text-3xl font-extrabold text-slate-900">0</span>
+                                    <span class="text-sm font-semibold text-slate-600 ml-1">บาท</span>
                                 </div>
                             </div>
+                            <p id="res-detail" class="text-xs text-slate-500 mt-2 bg-slate-50 p-2.5 rounded-xl leading-relaxed"></p>
+                        </div>
 
-                            <button type="button" onclick="window.print()" class="no-print w-full py-2.5 px-4 bg-gray-800 hover:bg-gray-900 text-white text-sm font-medium rounded-xl transition-colors flex items-center justify-center gap-2">
+                        <div class="flex gap-2 pt-3 no-print">
+                            <button type="button" onclick="window.print()"
+                                class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl transition-colors">
                                 <i data-lucide="printer" class="w-4 h-4"></i>
                                 พิมพ์ใบเสร็จ
                             </button>
-                            <button type="button" id="btn-save-sheet" onclick="saveCurrentRecordToSheet()" class="no-print mt-2 w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-colors flex items-center justify-center gap-2">
+                            <button type="button" id="manual-save-sheet-btn" onclick="saveLastRecordToSheet()"
+                                class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-colors">
                                 <i data-lucide="sheet" class="w-4 h-4"></i>
-                                บันทึกลง Google Sheet (ฟรี/เสียเงิน)
+                                บันทึก Sheet
                             </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary Card Today -->
+                <div class="bg-white rounded-3xl shadow-md border border-slate-100 p-5 no-print">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4 text-blue-600"></i>
+                            สรุปยอดวันนี้ (ในเครื่องนี้)
+                        </h3>
+                        <button type="button" onclick="clearTodayHistory()" class="text-xs text-rose-500 hover:underline">ล้างประวัติ</button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-slate-50 rounded-2xl p-3">
+                            <span class="block text-xs text-slate-500">ทั้งหมด</span>
+                            <span id="stat-total-cars" class="text-lg font-bold text-slate-800">0</span>
+                        </div>
+                        <div class="bg-emerald-50 rounded-2xl p-3">
+                            <span class="block text-xs text-emerald-700">จอดฟรี</span>
+                            <span id="stat-free-cars" class="text-lg font-bold text-emerald-700">0</span>
+                        </div>
+                        <div class="bg-blue-50 rounded-2xl p-3">
+                            <span class="block text-xs text-blue-700">รายได้ (บ.)</span>
+                            <span id="stat-total-income" class="text-lg font-bold text-blue-700">0</span>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- ตารางประวัติการบันทึกวันนี้ (Local Log) -->
-        <div class="mt-6 bg-white rounded-2xl shadow-sm border border-gray-100 p-5 no-print">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                <h3 class="font-semibold text-gray-800 flex items-center gap-1.5">
-                    <i data-lucide="history" class="w-4 h-4 text-emerald-600"></i>
-                    ประวัติการบันทึกในเครื่อง (<span id="log-count">0</span> รายการ)
-                </h3>
-                <div class="flex items-center gap-3 text-xs sm:text-sm">
-                    <span class="text-gray-600">จอดฟรี: <strong id="log-free-count" class="text-blue-600">0</strong> คัน</span>
-                    <span class="text-gray-600">เสียเงิน: <strong id="log-paid-count" class="text-amber-600">0</strong> คัน</span>
-                    <span class="text-gray-600">ยอดรวม: <strong id="log-total-amount" class="text-emerald-600">0</strong> บาท</span>
-                </div>
-            </div>
+        <!-- History Table -->
+        <div class="mt-6 bg-white rounded-3xl shadow-md border border-slate-100 p-5 sm:p-6 no-print">
+            <h3 class="text-base font-semibold text-slate-800 mb-4 flex items-center gap-2">
+                <i data-lucide="history" class="w-5 h-5 text-slate-500"></i>
+                ประวัติการคำนวณล่าสุด (บันทึกทั้งจอดฟรีและเสียเงิน)
+            </h3>
             <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse text-xs sm:text-sm">
-                    <thead>
-                        <tr class="border-b border-gray-200 text-gray-500">
-                            <th class="py-2 pr-3 font-medium">เวลาบันทึก</th>
-                            <th class="py-2 px-3 font-medium">ทะเบียน</th>
-                            <th class="py-2 px-3 font-medium">เงื่อนไข</th>
-                            <th class="py-2 px-3 font-medium">ระยะเวลา</th>
-                            <th class="py-2 px-3 font-medium text-right">ค่าบริการ</th>
-                            <th class="py-2 pl-3 font-medium text-center">สถานะ Sheet</th>
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-slate-500 uppercase bg-slate-50 rounded-xl">
+                        <tr>
+                            <th class="px-4 py-3 rounded-l-xl">ทะเบียน</th>
+                            <th class="px-4 py-3">เข้า - ออก</th>
+                            <th class="px-4 py-3">ระยะเวลา</th>
+                            <th class="px-4 py-3">เงื่อนไข / คูปอง</th>
+                            <th class="px-4 py-3 text-right">ค่าจอด</th>
+                            <th class="px-4 py-3 text-center rounded-r-xl">Sheet</th>
                         </tr>
                     </thead>
-                    <tbody id="history-tbody" class="divide-y divide-gray-100">
+                    <tbody id="history-tbody" class="divide-y divide-slate-100">
                         <tr>
-                            <td colspan="6" class="py-6 text-center text-gray-400">ยังไม่มีรายการบันทึกในวันนี้</td>
+                            <td colspan="6" class="px-4 py-8 text-center text-slate-400">ยังไม่มีประวัติการคำนวณ</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
         </div>
+    </div>
 
-        <!-- กล่องสรุปเงื่อนไขอัตราค่าบริการ -->
-        <div class="mt-6 bg-white rounded-2xl shadow-sm border border-gray-100 p-5 text-xs sm:text-sm text-gray-600 no-print">
-            <h3 class="font-semibold text-gray-800 mb-2 flex items-center gap-1.5">
-                <i data-lucide="info" class="w-4 h-4 text-blue-500"></i>
-                หมายเหตุและเงื่อนไขการคิดค่าบริการ
-            </h3>
-            <ul class="list-disc list-inside space-y-1 ml-1">
-                <li><strong>เศษของชั่วโมง:</strong> หากเกินเวลาฟรีแม้แต่ 1 นาที จะปัดขึ้นคิดเป็น 1 ชั่วโมงเต็ม</li>
-                <li><strong>ไม่มีตราประทับ:</strong> จอดฟรี 15 นาทีแรก หากเกิน 15 นาที คิดชั่วโมงละ 50 บาท (นับตั้งแต่ชั่วโมงแรก)</li>
-                <li><strong>มีตราประทับ:</strong> จอดฟรี 3 ชั่วโมงแรก ชั่วโมงถัดไปคิดชั่วโมงละ 20 บาท</li>
-                <li><strong>คูปองจอดฟรี:</strong> คูปอง 1 ใบ ใช้จอดฟรีได้ 24 ชั่วโมง สามารถใช้ร่วมกันได้มากกว่า 1 ใบ โดยต้องกรอกหมายเลขคูปองทุกใบเพื่อตรวจสอบ ส่วนเกินจากเวลาคูปองคิดชั่วโมงละ 20 บาท</li>
-            </ul>
+    <!-- Modal: Staff Login -->
+    <div id="staff-login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="lock" class="w-5 h-5 text-blue-600"></i>
+                    เข้าสู่ระบบเจ้าหน้าที่
+                </h3>
+                <button type="button" onclick="closeStaffLoginModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">กรุณากรอกรหัสผ่านเจ้าหน้าที่เพื่อเข้าถึงการตั้งค่า (ค่าเริ่มต้น: <strong>1234</strong>)</p>
+            <input type="password" id="staff-password-input" placeholder="กรอกรหัสผ่าน..."
+                onkeydown="if(event.key==='Enter') verifyStaffLogin()"
+                class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl mb-4 focus:ring-2 focus:ring-blue-500 outline-none">
+            <div class="flex gap-2">
+                <button type="button" onclick="verifyStaffLogin()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors">เข้าสู่ระบบ</button>
+                <button type="button" onclick="closeStaffLoginModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors">ยกเลิก</button>
+            </div>
         </div>
     </div>
 
-    <!-- Modal ตั้งค่า Google Sheet & Telegram -->
-    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5">
-            <div class="flex items-center justify-between border-b pb-3">
-                <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+    <!-- Modal: Settings (Google Sheet & Telegram) -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-print">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-6 my-8 fade-in max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
                     <i data-lucide="settings" class="w-5 h-5 text-blue-600"></i>
-                    ตั้งค่า Google Sheet & แจ้งเตือน Telegram
-                </h2>
-                <button type="button" onclick="closeSettingsModal()" class="text-gray-400 hover:text-gray-600">
+                    ตั้งค่า Google Sheet & Telegram
+                </h3>
+                <button type="button" onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
-            <div class="space-y-4">
-                <!-- Google Sheet Settings -->
-                <div class="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4 space-y-3">
-                    <h3 class="text-sm font-semibold text-emerald-900 flex items-center gap-1.5">
-                        <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
+            <div class="space-y-6">
+                <!-- 1. Google Sheet -->
+                <div class="space-y-3">
+                    <h4 class="text-sm font-bold text-emerald-700 flex items-center gap-1.5">
+                        <i data-lucide="sheet" class="w-4 h-4"></i>
                         1. การเชื่อมต่อ Google Sheets
-                    </h3>
+                    </h4>
                     <div>
-                        <label class="block text-xs font-medium text-gray-700 mb-1">Google Apps Script Web App URL</label>
-                        <input type="url" id="setting-gas-url" placeholder="https://script.google.com/macros/s/xxxxx/exec"
-                            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Google Apps Script Web App URL</label>
+                        <input type="url" id="setting-sheet-url" placeholder="https://script.google.com/macros/s/....../exec"
+                            class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
                     </div>
-                    <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                        <input type="checkbox" id="setting-auto-save" class="w-4 h-4 text-emerald-600 rounded">
-                        บันทึกข้อมูลลง Google Sheet อัตโนมัติทันทีที่กด "คำนวณค่าจอดรถ" (ทั้งจอดฟรีและเสียเงิน)
+                    <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                        <input type="checkbox" id="setting-auto-save" class="rounded text-emerald-600 focus:ring-emerald-500">
+                        บันทึกลง Google Sheet อัตโนมัติทันทีที่กดคำนวณ (ทั้งจอดฟรีและเสียเงิน)
                     </label>
                 </div>
 
-                <!-- Telegram Settings -->
-                <div class="bg-sky-50/60 border border-sky-200 rounded-xl p-4 space-y-3">
-                    <h3 class="text-sm font-semibold text-sky-900 flex items-center gap-1.5">
-                        <i data-lucide="send" class="w-4 h-4 text-sky-600"></i>
-                        2. ตั้งค่าแจ้งเตือนและสรุปรายงานลง Telegram
-                    </h3>
+                <!-- 2. Telegram -->
+                <div class="space-y-3 border-t border-slate-100 pt-5">
+                    <h4 class="text-sm font-bold text-sky-600 flex items-center gap-1.5">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        2. ตั้งค่าแจ้งเตือนสรุปรายงาน Telegram
+                    </h4>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">Telegram Bot Token</label>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Telegram Bot Token</label>
                             <input type="text" id="setting-tg-token" placeholder="123456:ABC-DEF..."
-                                class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none">
+                                class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">Telegram Chat ID</label>
-                            <input type="text" id="setting-tg-chat-id" placeholder="-100xxxxxxxxxx หรือเลข ID"
-                                class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Telegram Chat ID</label>
+                            <input type="text" id="setting-tg-chatid" placeholder="-1001234567890"
+                                class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none">
                         </div>
                     </div>
-                    <div class="space-y-2.5 pt-1">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label class="block text-xs font-medium text-gray-700">รอบเวลาที่ต้องการส่งสรุปรายงานอัตโนมัติ (24 ชม. — ตั้งได้หลายรอบ)</label>
-                            <button type="button" onclick="addTelegramScheduleRow()"
-                                class="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium rounded-lg transition-colors">
+
+                    <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer pt-1">
+                        <input type="checkbox" id="setting-tg-enable" class="rounded text-sky-600 focus:ring-sky-500">
+                        เปิดใช้งานการส่งรายงานสรุปอัตโนมัติตามรอบเวลาที่กำหนด (ขณะเปิดหน้าเว็บนี้)
+                    </label>
+
+                    <!-- รอบเวลาแจ้งเตือนหลายรอบ -->
+                    <div class="bg-sky-50/70 p-4 rounded-2xl border border-sky-100 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-sky-800">รอบเวลาส่งสรุปอัตโนมัติ (รูปแบบ 24 ชั่วโมง)</span>
+                            <button type="button" onclick="addScheduleRow()"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium rounded-lg transition-colors">
                                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                                 เพิ่มรอบแจ้งเตือน
                             </button>
                         </div>
-                        <div id="tg-schedule-list" class="space-y-2">
-                            <!-- รายการรอบเวลาจะถูกสร้างที่นี่ -->
-                        </div>
-                        <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer pt-1">
-                            <input type="checkbox" id="setting-tg-enable" class="w-4 h-4 text-sky-600 rounded">
-                            เปิดใช้งานส่งสรุปตามทุกรอบเวลาที่กำหนด (ขณะที่เปิดหน้าเว็บนี้)
-                        </label>
+                        <div id="tg-schedule-list" class="space-y-2"></div>
                     </div>
                 </div>
 
-                <!-- ตั้งค่ารหัสผ่านเจ้าหน้าที่ -->
-                <div class="bg-amber-50/60 border border-amber-200 rounded-xl p-4 space-y-2">
-                    <h3 class="text-sm font-semibold text-amber-900 flex items-center gap-1.5">
-                        <i data-lucide="key-round" class="w-4 h-4 text-amber-600"></i>
-                        3. รหัสผ่านสำหรับเข้าสู่โหมดเจ้าหน้าที่ (PIN)
-                    </h3>
-                    <input type="password" id="setting-staff-pin" placeholder="ค่าเริ่มต้น: 1234"
-                        class="w-full sm:w-1/2 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                <!-- 3. Staff Password -->
+                <div class="space-y-2 border-t border-slate-100 pt-5">
+                    <h4 class="text-sm font-bold text-slate-700 flex items-center gap-1.5">
+                        <i data-lucide="key-round" class="w-4 h-4"></i>
+                        3. เปลี่ยนรหัสผ่านเจ้าหน้าที่
+                    </h4>
+                    <input type="password" id="setting-staff-pass" placeholder="เว้นว่างไว้หากไม่ต้องการเปลี่ยน"
+                        class="w-full sm:w-1/2 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                 </div>
 
-                <!-- คัดลอกโค้ด Apps Script -->
-                <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-2">
+                <!-- 4. Apps Script Helper -->
+                <div class="space-y-2 border-t border-slate-100 pt-5">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-xs font-semibold text-gray-800">โค้ด Google Apps Script (สำหรับวางใน Google Sheet &gt; ส่วนขยาย &gt; Apps Script)</h3>
-                        <button type="button" onclick="copyAppsScriptCode()" class="text-xs px-2.5 py-1 bg-gray-800 hover:bg-gray-900 text-white rounded-lg transition-colors">
+                        <h4 class="text-sm font-bold text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="code-2" class="w-4 h-4"></i>
+                            4. โค้ด Google Apps Script (สำหรับวางใน Google Sheet)
+                        </h4>
+                        <button type="button" onclick="copyAppsScript()"
+                            class="inline-flex items-center gap-1 px-3 py-1 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded-lg transition-colors">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
                             คัดลอกโค้ด
                         </button>
                     </div>
-                    <textarea id="gas-code-box" readonly rows="4" class="w-full p-2 text-xs font-mono bg-gray-900 text-green-400 rounded-lg outline-none">function doPost(e) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(['วันที่บันทึก','ทะเบียนรถ','เวลาเข้า','เวลาออก','ระยะเวลา','เงื่อนไข','เลขคูปอง','ค่าบริการ(บาท)','สถานะ']);
-  }
-  var d = JSON.parse(e.postData.contents);
-  sheet.appendRow([d.timestamp, d.plate, d.entry, d.exit, d.duration, d.type, d.coupons, d.fee, d.fee > 0 ? 'เสียเงิน' : 'จอดฟรี']);
-  return ContentService.createTextOutput(JSON.stringify({status:'success'})).setMimeType(ContentService.MimeType.JSON);
-}
-// ฟังก์ชันส่งสรุปรายงานรายวันลง Telegram (ตั้ง Trigger ใน Apps Script ให้ทำงานตามเวลาที่ต้องการได้แม้ปิดหน้าเว็บ)
-function sendDailyTelegramReport() {
-  var BOT_TOKEN = 'ใส่_BOT_TOKEN_ของคุณที่นี่';
-  var CHAT_ID = 'ใส่_CHAT_ID_ของคุณที่นี่';
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  var rows = sheet.getDataRange().getValues();
-  var today = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd');
-  var total = 0, freeCount = 0, paidCount = 0;
-  for (var i = 1; i < rows.length; i++) {
-    if (String(rows[i][0]).indexOf(today) === 0) {
-      var fee = Number(rows[i][7]) || 0;
-      total += fee;
-      if (fee > 0) paidCount++; else freeCount++;
-    }
-  }
-  var msg = '📊 สรุปค่าจอดรถประจำวัน (' + today + ')\n🚗 รถเข้าออกทั้งหมด: ' + (freeCount + paidCount) + ' คัน\n✅ จอดฟรี: ' + freeCount + ' คัน\n💰 เสียเงิน: ' + paidCount + ' คัน\n💵 ยอดรวมสุทธิ: ' + total.toLocaleString() + ' บาท';
-  UrlFetchApp.fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify({ chat_id: CHAT_ID, text: msg })
-  });
-}</textarea>
+                    <p class="text-xs text-slate-500">นำไปวางที่ <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้วกด Deploy เป็น Web App (สิทธิ์: Anyone) รวมถึงตั้ง Trigger ให้ฟังก์ชัน <code>sendDailySummaryToTelegram</code> ทำงานอัตโนมัติได้แม้ปิดหน้าเว็บ</p>
+                    <textarea id="apps-script-code" readonly rows="5"
+                        class="w-full p-3 bg-slate-900 text-emerald-300 font-mono text-xs rounded-xl outline-none resize-none"></textarea>
                 </div>
             </div>
 
-            <div class="flex justify-end gap-2 pt-2 border-t">
-                <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl">
-                    ยกเลิก
-                </button>
-                <button type="button" onclick="saveSettings()" class="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl">
-                    บันทึกการตั้งค่า
-                </button>
+            <div class="flex justify-end gap-2 mt-6 pt-4 border-t border-slate-100">
+                <button type="button" onclick="closeSettingsModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl transition-colors">ยกเลิก</button>
+                <button type="button" onclick="saveSettings()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-md transition-colors">บันทึกการตั้งค่า</button>
             </div>
-        </div>
-    </div>
-
-    <!-- Modal ใส่รหัสผ่านเจ้าหน้าที่ -->
-    <div id="staff-auth-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
-            <div class="flex items-center justify-between border-b pb-3">
-                <h2 class="text-base font-bold text-gray-900 flex items-center gap-2">
-                    <i data-lucide="lock" class="w-4 h-4 text-blue-600"></i>
-                    เข้าสู่ระบบเฉพาะเจ้าหน้าที่
-                </h2>
-                <button type="button" onclick="closeStaffAuthModal()" class="text-gray-400 hover:text-gray-600">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-            <form onsubmit="verifyStaffPin(event)" class="space-y-4">
-                <div>
-                    <label for="staff-pin-input" class="block text-xs font-medium text-gray-700 mb-1.5">กรอกรหัสผ่านเจ้าหน้าที่ (ค่าเริ่มต้น: 1234)</label>
-                    <input type="password" id="staff-pin-input" required placeholder="••••"
-                        class="w-full px-3 py-2.5 text-center tracking-widest text-lg border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
-                </div>
-                <div class="flex justify-end gap-2">
-                    <button type="button" onclick="closeStaffAuthModal()" class="px-4 py-2 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl">
-                        ยกเลิก
-                    </button>
-                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl">
-                        ยืนยัน
-                    </button>
-                </div>
-            </form>
         </div>
     </div>
 
     <script>
-        // เริ่มต้นใช้งาน Lucide Icons
-        lucide.createIcons();
-
-        // ตัวแปรเก็บรายการล่าสุดและประวัติการบันทึก
-        let currentRecord = null;
+        // ==========================================
+        // State & Default Settings
+        // ==========================================
+        let couponCounter = 0;
+        let lastRecord = null;
         let parkingLogs = JSON.parse(localStorage.getItem('parkingLogs') || '[]');
-        let appSettings = JSON.parse(localStorage.getItem('parkingSettings') || '{}');
-        let isStaffMode = false;
+        let appSettings = JSON.parse(localStorage.getItem('parkingSettings') || JSON.stringify({
+            sheetUrl: '',
+            autoSave: false,
+            tgToken: '',
+            tgChatId: '',
+            tgEnable: false,
+            tgTimes: ['12:00', '18:00', '22:00'],
+            staffPass: '1234',
+            sentSlots: {}
+        }));
 
-        // ตั้งค่าวันเวลาเริ่มต้นให้เป็นปัจจุบันเมื่อโหลดหน้าเว็บ
+        // ==========================================
+        // Initialization
+        // ==========================================
         window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
             populateTimeSelects();
             setDefaultDateTimes();
-            // สร้างช่องกรอกคูปองเริ่มต้น 1 ช่อง
             addCouponField();
-            loadSettingsToUI();
+            loadAppsScriptTemplate();
             renderHistoryTable();
-            // ตรวจสอบเวลาแจ้งเตือน Telegram ทุกๆ 30 วินาที
-            setInterval(checkTelegramSchedule, 30000);
+            updateAutoReportStatus();
+
+            // ตรวจสอบเวลาแจ้งเตือน Telegram ทุกๆ 10 วินาที
+            setInterval(() => {
+                checkTelegramSchedule();
+                updateAutoReportStatus();
+            }, 10000);
         });
 
+        // แปลง Date เป็น YYYY-MM-DD
+        function formatDateInput(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // สร้างตัวเลือกชั่วโมง (00-23) และนาที (00-59)
         function populateTimeSelects() {
-            const hourIds = ['entry-hour', 'exit-hour'];
-            const minIds = ['entry-minute', 'exit-minute'];
-            const hoursHtml = Array.from({ length: 24 }, (_, i) => {
-                const v = String(i).padStart(2, '0');
-                return `<option value="${v}">${v}</option>`;
-            }).join('');
-            const minsHtml = Array.from({ length: 60 }, (_, i) => {
-                const v = String(i).padStart(2, '0');
-                return `<option value="${v}">${v}</option>`;
-            }).join('');
+            const hourIds = ['in-hour', 'out-hour'];
+            const minIds = ['in-minute', 'out-minute'];
+
             hourIds.forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.innerHTML = hoursHtml;
+                el.innerHTML = '';
+                for (let h = 0; h < 24; h++) {
+                    const val = String(h).padStart(2, '0');
+                    el.innerHTML += `<option value="${val}">${val}</option>`;
+                }
             });
+
             minIds.forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.innerHTML = minsHtml;
+                el.innerHTML = '';
+                for (let m = 0; m < 60; m++) {
+                    const val = String(m).padStart(2, '0');
+                    el.innerHTML += `<option value="${val}">${val}</option>`;
+                }
             });
         }
-        let tgScheduleCounter = 0;
-        function addTelegramScheduleRow(timeValue = '18:00') {
-            tgScheduleCounter++;
-            const [initH = '18', initM = '00'] = timeValue.split(':');
-            const list = document.getElementById('tg-schedule-list');
-            const row = document.createElement('div');
-            row.className = 'flex items-center gap-2 tg-schedule-row bg-white border border-sky-200 rounded-lg px-2.5 py-1.5';
-            row.id = `tg-schedule-row-${tgScheduleCounter}`;
 
-            const hoursOptions = Array.from({ length: 24 }, (_, i) => {
-                const v = String(i).padStart(2, '0');
-                return `<option value="${v}" ${v === initH.padStart(2, '0') ? 'selected' : ''}>${v}</option>`;
-            }).join('');
-            const minsOptions = Array.from({ length: 60 }, (_, i) => {
-                const v = String(i).padStart(2, '0');
-                return `<option value="${v}" ${v === initM.padStart(2, '0') ? 'selected' : ''}>${v}</option>`;
-            }).join('');
-
-            row.innerHTML = `
-                <i data-lucide="clock" class="w-4 h-4 text-sky-500 flex-shrink-0"></i>
-                <select class="tg-sched-hour flex-1 px-2 py-1 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-sky-500 outline-none bg-white text-center">${hoursOptions}</select>
-                <span class="font-bold text-gray-400">:</span>
-                <select class="tg-sched-minute flex-1 px-2 py-1 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-sky-500 outline-none bg-white text-center">${minsOptions}</select>
-                <span class="text-xs text-gray-500">น.</span>
-                <button type="button" onclick="removeTelegramScheduleRow(${tgScheduleCounter})" title="ลบรอบเวลานี้"
-                    class="p-1.5 text-red-500 hover:bg-red-50 rounded-md transition-colors">
-                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
-            `;
-            list.appendChild(row);
-            lucide.createIcons();
-        }
-
-        function removeTelegramScheduleRow(id) {
-            const rows = document.querySelectorAll('.tg-schedule-row');
-            if (rows.length <= 1) {
-                showMessage('ต้องมีรอบเวลาแจ้งเตือนอย่างน้อย 1 รอบ');
-                return;
-            }
-            const target = document.getElementById(`tg-schedule-row-${id}`);
-            if (target) target.remove();
-        }
-
-        function loadSettingsToUI() {
-            document.getElementById('setting-gas-url').value = appSettings.gasUrl || '';
-            document.getElementById('setting-auto-save').checked = Boolean(appSettings.autoSave);
-            document.getElementById('setting-tg-token').value = appSettings.tgToken || '';
-            document.getElementById('setting-tg-chat-id').value = appSettings.tgChatId || '';
-
-            const schedList = document.getElementById('tg-schedule-list');
-            schedList.innerHTML = '';
-            const savedTimes = Array.isArray(appSettings.tgTimes) && appSettings.tgTimes.length > 0
-                ? appSettings.tgTimes
-                : [appSettings.tgTime || '18:00'];
-            savedTimes.forEach(t => addTelegramScheduleRow(t));
-
-            document.getElementById('setting-tg-enable').checked = Boolean(appSettings.tgEnable);
-            document.getElementById('setting-staff-pin').value = appSettings.staffPin || '1234';
-        }
-
-        function saveSettings() {
-            const rows = document.querySelectorAll('.tg-schedule-row');
-            const timesSet = new Set();
-            rows.forEach(row => {
-                const h = row.querySelector('.tg-sched-hour').value;
-                const m = row.querySelector('.tg-sched-minute').value;
-                timesSet.add(`${h}:${m}`);
-            });
-            const tgTimes = Array.from(timesSet).sort();
-
-            appSettings = {
-                gasUrl: document.getElementById('setting-gas-url').value.trim(),
-                autoSave: document.getElementById('setting-auto-save').checked,
-                tgToken: document.getElementById('setting-tg-token').value.trim(),
-                tgChatId: document.getElementById('setting-tg-chat-id').value.trim(),
-                tgTimes: tgTimes,
-                tgTime: tgTimes[0] || '18:00',
-                tgEnable: document.getElementById('setting-tg-enable').checked,
-                staffPin: document.getElementById('setting-staff-pin').value.trim() || '1234',
-                lastSentDate: appSettings.lastSentDate || '',
-                sentSlots: appSettings.sentSlots || {}
-            };
-            localStorage.setItem('parkingSettings', JSON.stringify(appSettings));
-            closeSettingsModal();
-            showMessage(`บันทึกการตั้งค่าแล้ว (รอบแจ้งเตือน: ${tgTimes.join(', ')} น.)`, 'success');
-        }
-
+        // ตั้งค่าวันเวลาเริ่มต้น (เข้า: ปัจจุบัน - 1 ชม., ออก: ปัจจุบัน)
         function setDefaultDateTimes() {
-            const pad = (n) => String(n).padStart(2, '0');
             const now = new Date();
-            const twoHoursAgo = new Date(now.getTime() - (2 * 60 * 60 * 1000));
-            document.getElementById('entry-date').value = formatDateInput(twoHoursAgo);
-            document.getElementById('entry-hour').value = pad(twoHoursAgo.getHours());
-            document.getElementById('entry-minute').value = pad(twoHoursAgo.getMinutes());
-            document.getElementById('exit-date').value = formatDateInput(now);
-            document.getElementById('exit-hour').value = pad(now.getHours());
-            document.getElementById('exit-minute').value = pad(now.getMinutes());
+            const inTime = new Date(now.getTime() - 60 * 60 * 1000);
+
+            document.getElementById('in-date').value = formatDateInput(inTime);
+            document.getElementById('in-hour').value = String(inTime.getHours()).padStart(2, '0');
+            document.getElementById('in-minute').value = String(inTime.getMinutes()).padStart(2, '0');
+
+            document.getElementById('out-date').value = formatDateInput(now);
+            document.getElementById('out-hour').value = String(now.getHours()).padStart(2, '0');
+            document.getElementById('out-minute').value = String(now.getMinutes()).padStart(2, '0');
         }
 
-        // แปลงวันที่เป็นรูปแบบ YYYY-MM-DD สำหรับ input type="date"
-        function formatDateInput(date) {
-            const pad = (n) => String(n).padStart(2, '0');
-            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+        function setNow(type) {
+            const now = new Date();
+            document.getElementById(`${type}-date`).value = formatDateInput(now);
+            document.getElementById(`${type}-hour`).value = String(now.getHours()).padStart(2, '0');
+            document.getElementById(`${type}-minute`).value = String(now.getMinutes()).padStart(2, '0');
         }
 
-        // แสดงข้อความแจ้งเตือนแทน alert()
-        function showMessage(text, type = 'error') {
-            const box = document.getElementById('message-box');
-            const textEl = document.getElementById('message-text');
-            const iconEl = document.getElementById('message-icon');
-
-            textEl.textContent = text;
-            box.classList.remove('hidden', 'bg-red-50', 'border-red-200', 'text-red-700', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-700');
-
-            if (type === 'error') {
-                box.classList.add('bg-red-50', 'border-red-200', 'text-red-700');
-                iconEl.setAttribute('data-lucide', 'alert-circle');
-            } else {
-                box.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-700');
-                iconEl.setAttribute('data-lucide', 'check-circle-2');
-            }
-            lucide.createIcons();
-            box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        // ==========================================
+        // Toast Message Box
+        // ==========================================
+        function showMessage(text, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-sm font-medium fade-in flex items-center justify-between gap-2 ${colors[type] || colors.info}`;
+            el.innerHTML = `<span>${text}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.3s';
+                setTimeout(() => el.remove(), 300);
+            }, 3500);
         }
 
-        function hideMessage() {
-            document.getElementById('message-box').classList.add('hidden');
-        }
-
-        // สลับการแสดงช่องกรอกคูปอง
-        function toggleCouponSection() {
-            const selected = document.querySelector('input[name="discount-type"]:checked').value;
-            const couponSection = document.getElementById('coupon-section');
-            if (selected === 'coupon') {
-                couponSection.classList.remove('hidden');
-            } else {
-                couponSection.classList.add('hidden');
-            }
-        }
-
-        // เพิ่มช่องกรอกหมายเลขคูปอง
-        let couponCounter = 0;
+        // ==========================================
+        // Coupon Management
+        // ==========================================
         function addCouponField() {
             couponCounter++;
+            const id = couponCounter;
             const list = document.getElementById('coupon-list');
             const row = document.createElement('div');
-            row.className = 'flex items-center gap-2 coupon-row';
-            row.id = `coupon-row-${couponCounter}`;
+            row.id = `coupon-row-${id}`;
+            row.className = 'flex items-center gap-2';
             row.innerHTML = `
-                <div class="relative flex-1">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-amber-500">
-                        <i data-lucide="hash" class="w-3.5 h-3.5"></i>
-                    </div>
-                    <input type="text" placeholder="ระบุเลขคูปอง เช่น CPN-2026001"
-                        class="coupon-input w-full pl-8 pr-3 py-2 bg-white border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm uppercase">
-                </div>
-                <button type="button" onclick="removeCouponField(${couponCounter})" title="ลบคูปองนี้"
-                    class="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                <input type="text" data-coupon-input placeholder="กรอกเลขคูปอง (เช่น CP-001)"
+                    class="flex-1 px-3.5 py-2 bg-white border border-amber-200 rounded-xl text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+                <button type="button" onclick="removeCouponField(${id})" title="ลบคูปองนี้"
+                    class="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition-colors">
                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
             `;
@@ -713,202 +591,273 @@ function sendDailyTelegramReport() {
             lucide.createIcons();
         }
 
-        // ลบช่องกรอกคูปอง
         function removeCouponField(id) {
-            const rows = document.querySelectorAll('.coupon-row');
-            if (rows.length <= 1) {
-                showMessage('ต้องมีช่องกรอกคูปองอย่างน้อย 1 ใบ เมื่อเลือกเงื่อนไขใช้คูปอง');
-                return;
+            const row = document.getElementById(`coupon-row-${id}`);
+            if (row) {
+                row.remove();
             }
-            const target = document.getElementById(`coupon-row-${id}`);
-            if (target) target.remove();
         }
 
-        // แปลงวันที่ให้เป็นรูปแบบไทยอ่านง่าย (24 ชั่วโมง)
-        function formatThaiDateTime(date) {
-            return date.toLocaleString('th-TH', {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false
-            }) + ' น.';
+        function getCouponCodes() {
+            const inputs = document.querySelectorAll('[data-coupon-input]');
+            const codes = [];
+            const seen = new Set();
+            for (const input of inputs) {
+                const val = input.value.trim();
+                if (!val) continue;
+                if (seen.has(val.toUpperCase())) {
+                    return { error: `พบเลขคูปองซ้ำกัน: "${val}" กรุณาตรวจสอบอีกครั้ง` };
+                }
+                seen.add(val.toUpperCase());
+                codes.push(val);
+            }
+            return { codes };
         }
 
-        // ฟังก์ชันหลักในการคำนวณค่าจอดรถ
-        function handleCalculate(event) {
-            event.preventDefault();
-            hideMessage();
+        // ==========================================
+        // Core Calculation Logic
+        // ==========================================
+        async function handleCalculate(e) {
+            e.preventDefault();
+            const plate = document.getElementById('plate-number').value.trim().toUpperCase();
+            const inDateStr = `${document.getElementById('in-date').value}T${document.getElementById('in-hour').value}:${document.getElementById('in-minute').value}:00`;
+            const outDateStr = `${document.getElementById('out-date').value}T${document.getElementById('out-hour').value}:${document.getElementById('out-minute').value}:00`;
 
-            const plate = document.getElementById('license-plate').value.trim();
-            const entryDateVal = document.getElementById('entry-date').value;
-            const entryHourVal = document.getElementById('entry-hour').value;
-            const entryMinVal = document.getElementById('entry-minute').value;
-            const exitDateVal = document.getElementById('exit-date').value;
-            const exitHourVal = document.getElementById('exit-hour').value;
-            const exitMinVal = document.getElementById('exit-minute').value;
-            const entryStr = `${entryDateVal}T${entryHourVal}:${entryMinVal}`;
-            const exitStr = `${exitDateVal}T${exitHourVal}:${exitMinVal}`;
-            const discountType = document.querySelector('input[name="discount-type"]:checked').value;
+            const inDate = new Date(inDateStr);
+            const outDate = new Date(outDateStr);
 
-            if (!plate) {
-                showMessage('กรุณากรอกหมายเลขทะเบียนรถ');
+            if (isNaN(inDate.getTime()) || isNaN(outDate.getTime())) {
+                showMessage('กรุณาระบุวันและเวลาเข้า-ออกให้ถูกต้อง', 'error');
+                return;
+            }
+            if (outDate <= inDate) {
+                showMessage('เวลาออกต้องมากกว่าเวลาเข้า', 'error');
                 return;
             }
 
-            const entryDate = new Date(entryStr);
-            const exitDate = new Date(exitStr);
-
-            if (isNaN(entryDate.getTime()) || isNaN(exitDate.getTime())) {
-                showMessage('กรุณาระบุวันและเวลาเข้า-ออกให้ถูกต้อง');
+            // ตรวจสอบคูปอง
+            const couponResult = getCouponCodes();
+            if (couponResult.error) {
+                showMessage(couponResult.error, 'error');
                 return;
             }
+            const coupons = couponResult.codes;
+            const hasStamp = document.querySelector('input[name="stamp"]:checked').value === 'yes';
 
-            if (exitDate <= entryDate) {
-                showMessage('วัน-เวลาออก ต้องอยู่หลัง วัน-เวลาเข้า');
-                return;
-            }
+            const diffMs = outDate - inDate;
+            const totalMinutes = Math.ceil(diffMs / (1000 * 60));
+            const days = Math.floor(totalMinutes / (60 * 24));
+            const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+            const mins = totalMinutes % 60;
+            const durationText = [
+                days > 0 ? `${days} วัน` : '',
+                hours > 0 ? `${hours} ชม.` : '',
+                `${mins} นาที`
+            ].filter(Boolean).join(' ');
 
-            // คำนวณระยะเวลารวมเป็นนาที
-            const diffMs = exitDate - entryDate;
-            const totalMinutes = Math.floor(diffMs / (1000 * 60));
-            const displayDays = Math.floor(totalMinutes / (24 * 60));
-            const displayHours = Math.floor((totalMinutes % (24 * 60)) / 60);
-            const displayMins = totalMinutes % 60;
+            let amount = 0;
+            let conditionText = '';
+            let detailText = '';
 
-            let durationText = '';
-            if (displayDays > 0) durationText += `${displayDays} วัน `;
-            if (displayHours > 0) durationText += `${displayHours} ชั่วโมง `;
-            durationText += `${displayMins} นาที`;
-
-            let totalFee = 0;
-            let typeLabel = '';
-            let calcDetail = '';
-            let validCoupons = [];
-
-            // กรณี 1: ไม่มีตราประทับ
-            if (discountType === 'none') {
-                typeLabel = 'ไม่มีตราประทับ';
-                if (totalMinutes <= 15) {
-                    totalFee = 0;
-                    calcDetail = `จอดไม่เกิน 15 นาทีแรก (${totalMinutes} นาที) ได้รับสิทธิ์จอดฟรี`;
-                } else {
-                    const billedHours = Math.ceil(totalMinutes / 60);
-                    totalFee = billedHours * 50;
-                    calcDetail = `เกิน 15 นาทีแรก คิดค่าบริการชั่วโมงละ 50 บาท<br>รวมเวลาที่คิดเงิน ${billedHours} ชั่วโมง × 50 บาท = <strong>${totalFee.toLocaleString()} บาท</strong>`;
-                }
-            }
-            // กรณี 2: มีตราประทับ
-            else if (discountType === 'stamp') {
-                typeLabel = 'มีตราประทับ';
-                const freeMinutes = 3 * 60; // 180 นาที
+            if (coupons.length > 0) {
+                // ใช้คูปองจอดฟรี (1 ใบ = 24 ชม. = 1440 นาที)
+                const freeMinutes = coupons.length * 24 * 60;
+                conditionText = `คูปองจอดฟรี ${coupons.length} ใบ (${coupons.length * 24} ชม.)`;
                 if (totalMinutes <= freeMinutes) {
-                    totalFee = 0;
-                    calcDetail = `จอดไม่เกิน 3 ชั่วโมงแรก (${durationText.trim()}) ได้รับสิทธิ์จอดฟรีตามตราประทับ`;
+                    amount = 0;
+                    detailText = `ใช้คูปอง ${coupons.length} ใบ จอดได้ฟรีรวม ${coupons.length * 24} ชั่วโมง (ไม่เกินสิทธิ์)`;
                 } else {
-                    const extraMinutes = totalMinutes - freeMinutes;
-                    const billedHours = Math.ceil(extraMinutes / 60);
-                    totalFee = billedHours * 20;
-                    calcDetail = `ฟรี 3 ชั่วโมงแรก<br>ส่วนเกิน ${Math.floor(extraMinutes / 60)} ชม. ${extraMinutes % 60} นาที (ปัดเป็น ${billedHours} ชั่วโมง)<br>คิดอัตราชั่วโมงละ 20 บาท (${billedHours} × 20) = <strong>${totalFee.toLocaleString()} บาท</strong>`;
+                    const excessMinutes = totalMinutes - freeMinutes;
+                    const excessHours = Math.ceil(excessMinutes / 60);
+                    amount = excessHours * 20;
+                    detailText = `เกินสิทธิ์คูปอง ${excessHours} ชม. (ปัดเศษขึ้น) × 20 บาท = ${amount.toLocaleString()} บาท`;
                 }
-            }
-            // กรณี 3: ใช้คูปองจอดฟรี
-            else if (discountType === 'coupon') {
-                typeLabel = 'ใช้คูปองจอดฟรี';
-                const inputs = document.querySelectorAll('.coupon-input');
-                const seen = new Set();
-
-                for (let i = 0; i < inputs.length; i++) {
-                    const code = inputs[i].value.trim().toUpperCase();
-                    if (!code) {
-                        showMessage(`กรุณากรอกหมายเลขคูปองใบที่ ${i + 1} ให้ครบถ้วนเพื่อตรวจสอบ`);
-                        inputs[i].focus();
-                        return;
-                    }
-                    if (seen.has(code)) {
-                        showMessage(`พบหมายเลขคูปองซ้ำกัน: "${code}" กรุณาตรวจสอบและแก้ไขให้ถูกต้อง`);
-                        inputs[i].focus();
-                        return;
-                    }
-                    seen.add(code);
-                    validCoupons.push(code);
-                }
-
-                const couponCount = validCoupons.length;
-                const freeHours = couponCount * 24;
-                const freeMinutes = freeHours * 60;
-
-                if (totalMinutes <= freeMinutes) {
-                    totalFee = 0;
-                    calcDetail = `ใช้คูปอง ${couponCount} ใบ (จอดฟรีสูงสุด ${freeHours} ชั่วโมง)<br>ระยะเวลาจอดอยู่ในสิทธิ์คูปอง ไม่เสียค่าบริการ`;
+            } else if (hasStamp) {
+                // มีตราประทับ: ฟรี 3 ชม. (180 นาที), เกินคิด 20 บ./ชม.
+                conditionText = 'มีตราประทับ';
+                if (totalMinutes <= 180) {
+                    amount = 0;
+                    detailText = 'มีตราประทับ จอดไม่เกิน 3 ชั่วโมง จอดฟรี';
                 } else {
-                    const extraMinutes = totalMinutes - freeMinutes;
-                    const billedHours = Math.ceil(extraMinutes / 60);
-                    totalFee = billedHours * 20;
-                    calcDetail = `ใช้คูปอง ${couponCount} ใบ (ฟรี ${freeHours} ชั่วโมง)<br>ส่วนเกิน ${Math.floor(extraMinutes / 60)} ชม. ${extraMinutes % 60} นาที (ปัดเป็น ${billedHours} ชั่วโมง)<br>คิดอัตราชั่วโมงละ 20 บาท (${billedHours} × 20) = <strong>${totalFee.toLocaleString()} บาท</strong>`;
+                    const excessHours = Math.ceil((totalMinutes - 180) / 60);
+                    amount = excessHours * 20;
+                    detailText = `ฟรี 3 ชม.แรก ส่วนเกิน ${excessHours} ชม. × 20 บาท = ${amount.toLocaleString()} บาท`;
                 }
-            }
-
-            // แสดงผลลัพธ์บนใบเสร็จ
-            document.getElementById('receipt-empty').classList.add('hidden');
-            document.getElementById('receipt-content').classList.remove('hidden');
-
-            document.getElementById('res-plate').textContent = plate;
-            document.getElementById('res-entry').textContent = formatThaiDateTime(entryDate);
-            document.getElementById('res-exit').textContent = formatThaiDateTime(exitDate);
-            document.getElementById('res-duration').textContent = durationText;
-            document.getElementById('res-type').textContent = typeLabel;
-            document.getElementById('res-calculation-detail').innerHTML = calcDetail;
-            document.getElementById('res-total').textContent = totalFee.toLocaleString();
-
-            // แสดงแท็กหมายเลขคูปองถ้ามีการใช้คูปอง
-            const resCouponBox = document.getElementById('res-coupon-box');
-            const resCouponTags = document.getElementById('res-coupon-tags');
-            if (discountType === 'coupon') {
-                resCouponBox.classList.remove('hidden');
-                document.getElementById('res-coupon-count').textContent = validCoupons.length;
-                document.getElementById('res-coupon-hours').textContent = validCoupons.length * 24;
-                resCouponTags.innerHTML = validCoupons.map(code => 
-                    `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-xs font-mono">
-                        <i data-lucide="check" class="w-3 h-3"></i>${code}
-                    </span>`
-                ).join('');
-                lucide.createIcons();
             } else {
-                resCouponBox.classList.add('hidden');
+                // ไม่มีตราประทับ: ฟรี 15 นาที, เกินคิด 50 บ./ชม.
+                conditionText = 'ไม่มีตราประทับ';
+                if (totalMinutes <= 15) {
+                    amount = 0;
+                    detailText = 'จอดไม่เกิน 15 นาที จอดฟรี';
+                } else {
+                    const totalHours = Math.ceil(totalMinutes / 60);
+                    amount = totalHours * 50;
+                    detailText = `เกิน 15 นาที คิดรวม ${totalHours} ชม. (ปัดเศษขึ้น) × 50 บาท = ${amount.toLocaleString()} บาท`;
+                }
             }
 
-            // เก็บข้อมูลรายการล่าสุดไว้สำหรับบันทึกลง Google Sheet
             const now = new Date();
-            currentRecord = {
+            const receiptNo = `PK${String(now.getFullYear()).slice(-2)}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${String(Math.floor(1000 + Math.random()*9000))}`;
+            const inFormatted = `${document.getElementById('in-date').value} ${document.getElementById('in-hour').value}:${document.getElementById('in-minute').value} น.`;
+            const outFormatted = `${document.getElementById('out-date').value} ${document.getElementById('out-hour').value}:${document.getElementById('out-minute').value} น.`;
+
+            const record = {
                 id: Date.now(),
-                timestamp: `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,
-                dateKey: `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,
-                plate: plate,
-                entry: formatThaiDateTime(entryDate),
-                exit: formatThaiDateTime(exitDate),
-                duration: durationText.trim(),
-                type: typeLabel,
-                coupons: validCoupons.length > 0 ? validCoupons.join(', ') : '-',
-                fee: totalFee,
-                statusText: totalFee > 0 ? 'เสียเงิน' : 'จอดฟรี',
-                synced: false
+                dateKey: formatDateInput(now),
+                receiptNo,
+                plate,
+                inTime: inFormatted,
+                outTime: outFormatted,
+                duration: durationText,
+                condition: conditionText,
+                coupons: coupons.join(', '),
+                amount,
+                detail: detailText,
+                savedToSheet: false
             };
 
-            if (appSettings.autoSave && appSettings.gasUrl) {
-                saveCurrentRecordToSheet();
+            lastRecord = record;
+            parkingLogs.unshift(record);
+            if (parkingLogs.length > 200) parkingLogs.pop();
+            localStorage.setItem('parkingLogs', JSON.stringify(parkingLogs));
+
+            // แสดงผลบนใบเสร็จ
+            document.getElementById('res-empty').classList.add('hidden');
+            document.getElementById('res-content').classList.remove('hidden');
+            document.getElementById('res-receipt-no').textContent = `เลขที่: ${receiptNo}`;
+            document.getElementById('res-plate').textContent = plate;
+            document.getElementById('res-in').textContent = inFormatted;
+            document.getElementById('res-out').textContent = outFormatted;
+            document.getElementById('res-duration').textContent = durationText;
+            document.getElementById('res-condition').textContent = conditionText;
+            document.getElementById('res-amount').textContent = amount.toLocaleString();
+            document.getElementById('res-detail').textContent = detailText;
+
+            const badge = document.getElementById('res-badge');
+            if (amount === 0) {
+                badge.textContent = 'จอดฟรี';
+                badge.className = 'px-3 py-1 bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-full';
             } else {
-                showMessage('คำนวณค่าจอดรถเรียบร้อยแล้ว', 'success');
+                badge.textContent = 'มีค่าบริการ';
+                badge.className = 'px-3 py-1 bg-blue-100 text-blue-700 text-xs font-semibold rounded-full';
+            }
+
+            if (coupons.length > 0) {
+                document.getElementById('res-coupon-row').classList.remove('hidden');
+                document.getElementById('res-coupons').textContent = coupons.join(', ');
+            } else {
+                document.getElementById('res-coupon-row').classList.add('hidden');
+            }
+
+            renderHistoryTable();
+            showMessage(`คำนวณสำเร็จ: ${plate} ยอดชำระ ${amount.toLocaleString()} บาท`, 'success');
+
+            if (appSettings.autoSave && appSettings.sheetUrl) {
+                await sendRecordToGoogleSheet(record);
             }
         }
 
-        // เปิด-ปิด Modal ตั้งค่า
-        function openSettingsModal() {
-            if (!isStaffMode) {
-                openStaffAuthModal();
+        function resetForm() {
+            document.getElementById('parking-form').reset();
+            setDefaultDateTimes();
+            document.getElementById('coupon-list').innerHTML = '';
+            addCouponField();
+            document.getElementById('res-empty').classList.remove('hidden');
+            document.getElementById('res-content').classList.add('hidden');
+            document.getElementById('res-badge').textContent = 'พร้อมใช้งาน';
+            document.getElementById('res-badge').className = 'px-3 py-1 bg-slate-100 text-slate-500 text-xs font-semibold rounded-full';
+            lastRecord = null;
+        }
+
+        // ==========================================
+        // History & Stats
+        // ==========================================
+        function renderHistoryTable() {
+            const tbody = document.getElementById('history-tbody');
+            const todayKey = formatDateInput(new Date());
+            const todayLogs = parkingLogs.filter(l => l.dateKey === todayKey);
+
+            const freeCount = todayLogs.filter(l => l.amount === 0).length;
+            const totalIncome = todayLogs.reduce((sum, l) => sum + Number(l.amount || 0), 0);
+            document.getElementById('stat-total-cars').textContent = todayLogs.length;
+            document.getElementById('stat-free-cars').textContent = freeCount;
+            document.getElementById('stat-total-income').textContent = totalIncome.toLocaleString();
+
+            if (parkingLogs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">ยังไม่มีประวัติการคำนวณ</td></tr>';
                 return;
             }
+
+            tbody.innerHTML = parkingLogs.slice(0, 30).map(log => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">${log.plate}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
+                        <div>เข้า: ${log.inTime}</div>
+                        <div>ออก: ${log.outTime}</div>
+                    </td>
+                    <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${log.duration}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600">
+                        <div>${log.condition}</div>
+                        ${log.coupons ? `<div class="text-amber-700">คูปอง: ${log.coupons}</div>` : ''}
+                    </td>
+                    <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${log.amount === 0 ? 'text-emerald-600' : 'text-blue-600'}">
+                        ${log.amount === 0 ? 'ฟรี' : `${log.amount.toLocaleString()} บ.`}
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        ${log.savedToSheet
+                            ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-700">บันทึกแล้ว</span>'
+                            : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-500">-</span>'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function clearTodayHistory() {
+            parkingLogs = [];
+            localStorage.setItem('parkingLogs', JSON.stringify(parkingLogs));
+            renderHistoryTable();
+            showMessage('ล้างประวัติในเครื่องเรียบร้อยแล้ว', 'info');
+        }
+
+        // ==========================================
+        // Staff Mode
+        // ==========================================
+        function openStaffLoginModal() {
+            document.getElementById('staff-password-input').value = '';
+            document.getElementById('staff-login-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('staff-password-input').focus(), 100);
+        }
+
+        function closeStaffLoginModal() {
+            document.getElementById('staff-login-modal').classList.add('hidden');
+        }
+
+        function verifyStaffLogin() {
+            const input = document.getElementById('staff-password-input').value;
+            const correct = appSettings.staffPass || '1234';
+            if (input === correct) {
+                closeStaffLoginModal();
+                document.getElementById('staff-toolbar').classList.remove('hidden');
+                document.getElementById('staff-login-btn').classList.add('hidden');
+                document.getElementById('staff-logout-btn').classList.remove('hidden');
+                showMessage('เข้าสู่โหมดเจ้าหน้าที่สำเร็จ', 'success');
+                updateAutoReportStatus();
+            } else {
+                showMessage('รหัสผ่านไม่ถูกต้อง', 'error');
+            }
+        }
+
+        function logoutStaff() {
+            document.getElementById('staff-toolbar').classList.add('hidden');
+            document.getElementById('staff-login-btn').classList.remove('hidden');
+            document.getElementById('staff-logout-btn').classList.add('hidden');
+            showMessage('ออกจากโหมดเจ้าหน้าที่แล้ว', 'info');
+        }
+
+        // ==========================================
+        // Settings & Multiple Schedules
+        // ==========================================
+        function openSettingsModal() {
             loadSettingsToUI();
             document.getElementById('settings-modal').classList.remove('hidden');
         }
@@ -917,164 +866,183 @@ function sendDailyTelegramReport() {
             document.getElementById('settings-modal').classList.add('hidden');
         }
 
-        // ระบบเข้าสู่ระบบเจ้าหน้าที่
-        function openStaffAuthModal() {
-            document.getElementById('staff-pin-input').value = '';
-            document.getElementById('staff-auth-modal').classList.remove('hidden');
-            setTimeout(() => document.getElementById('staff-pin-input').focus(), 100);
+        function loadSettingsToUI() {
+            document.getElementById('setting-sheet-url').value = appSettings.sheetUrl || '';
+            document.getElementById('setting-auto-save').checked = Boolean(appSettings.autoSave);
+            document.getElementById('setting-tg-token').value = appSettings.tgToken || '';
+            document.getElementById('setting-tg-chatid').value = appSettings.tgChatId || '';
+            document.getElementById('setting-tg-enable').checked = Boolean(appSettings.tgEnable);
+            document.getElementById('setting-staff-pass').value = '';
+
+            const list = document.getElementById('tg-schedule-list');
+            list.innerHTML = '';
+            const times = Array.isArray(appSettings.tgTimes) && appSettings.tgTimes.length > 0
+                ? appSettings.tgTimes
+                : ['18:00'];
+            times.forEach(t => addScheduleRow(t));
         }
 
-        function closeStaffAuthModal() {
-            document.getElementById('staff-auth-modal').classList.add('hidden');
-        }
+        function addScheduleRow(defaultTime = '18:00') {
+            const [defH, defM] = (defaultTime || '18:00').split(':');
+            const list = document.getElementById('tg-schedule-list');
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-2 bg-white p-2 rounded-xl border border-sky-100';
 
-        function verifyStaffPin(event) {
-            event.preventDefault();
-            const enteredPin = document.getElementById('staff-pin-input').value.trim();
-            const correctPin = appSettings.staffPin || '1234';
-
-            if (enteredPin === correctPin) {
-                isStaffMode = true;
-                document.getElementById('staff-toolbar').classList.remove('hidden');
-                document.getElementById('btn-staff-login').classList.add('hidden');
-                document.getElementById('btn-staff-logout').classList.remove('hidden');
-                closeStaffAuthModal();
-                showMessage('เข้าสู่โหมดเจ้าหน้าที่เรียบร้อยแล้ว', 'success');
-            } else {
-                showMessage('รหัสผ่านเจ้าหน้าที่ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', 'error');
+            let hourOpts = '';
+            for (let h = 0; h < 24; h++) {
+                const v = String(h).padStart(2, '0');
+                hourOpts += `<option value="${v}" ${v === defH ? 'selected' : ''}>${v}</option>`;
             }
-        }
-
-        function logoutStaff() {
-            isStaffMode = false;
-            document.getElementById('staff-toolbar').classList.add('hidden');
-            document.getElementById('btn-staff-login').classList.remove('hidden');
-            document.getElementById('btn-staff-logout').classList.add('hidden');
-            closeSettingsModal();
-            showMessage('ออกจากโหมดเจ้าหน้าที่แล้ว เมนูการตั้งค่าถูกซ่อนเรียบร้อย', 'success');
-        }
-
-        function copyAppsScriptCode() {
-            const box = document.getElementById('gas-code-box');
-            box.select();
-            document.execCommand('copy');
-            showMessage('คัดลอกโค้ด Google Apps Script แล้ว สามารถนำไปวางใน Extensions > Apps Script ได้เลย', 'success');
-        }
-
-        // บันทึกข้อมูลลง Google Sheet (และเก็บประวัติลงเครื่อง)
-        async function saveCurrentRecordToSheet() {
-            if (!currentRecord) {
-                showMessage('กรุณากดคำนวณค่าจอดรถก่อนบันทึก');
-                return;
-            }
-            const exists = parkingLogs.find(item => item.id === currentRecord.id);
-            if (!exists) {
-                parkingLogs.unshift({ ...currentRecord });
-                localStorage.setItem('parkingLogs', JSON.stringify(parkingLogs));
+            let minOpts = '';
+            for (let m = 0; m < 60; m++) {
+                const v = String(m).padStart(2, '0');
+                minOpts += `<option value="${v}" ${v === defM ? 'selected' : ''}>${v}</option>`;
             }
 
-            if (!appSettings.gasUrl) {
-                renderHistoryTable();
-                showMessage('บันทึกประวัติลงในเครื่องแล้ว (หากต้องการส่งเข้า Google Sheet กรุณากดปุ่ม "ตั้งค่า" เพื่อใส่ Web App URL)', 'success');
-                return;
-            }
-
-            const btn = document.getElementById('btn-save-sheet');
-            btn.disabled = true;
-            btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> กำลังบันทึก...';
+            row.innerHTML = `
+                <i data-lucide="clock" class="w-4 h-4 text-sky-500 ml-1"></i>
+                <select data-sched-hour class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none">${hourOpts}</select>
+                <span class="font-bold text-slate-400">:</span>
+                <select data-sched-min class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none">${minOpts}</select>
+                <span class="text-xs text-slate-500">น.</span>
+                <button type="button" onclick="this.parentElement.remove()" class="ml-auto p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+            `;
+            list.appendChild(row);
             lucide.createIcons();
+        }
 
+        function saveSettings() {
+            const rows = document.querySelectorAll('#tg-schedule-list > div');
+            const timeSet = new Set();
+            rows.forEach(r => {
+                const h = r.querySelector('[data-sched-hour]').value;
+                const m = r.querySelector('[data-sched-min]').value;
+                timeSet.add(`${h}:${m}`);
+            });
+            const tgTimes = Array.from(timeSet).sort();
+
+            appSettings.sheetUrl = document.getElementById('setting-sheet-url').value.trim();
+            appSettings.autoSave = document.getElementById('setting-auto-save').checked;
+            appSettings.tgToken = document.getElementById('setting-tg-token').value.trim();
+            appSettings.tgChatId = document.getElementById('setting-tg-chatid').value.trim();
+            appSettings.tgEnable = document.getElementById('setting-tg-enable').checked;
+            appSettings.tgTimes = tgTimes;
+
+            const newPass = document.getElementById('setting-staff-pass').value.trim();
+            if (newPass) {
+                appSettings.staffPass = newPass;
+            }
+
+            localStorage.setItem('parkingSettings', JSON.stringify(appSettings));
+            closeSettingsModal();
+            updateAutoReportStatus();
+            showMessage(`บันทึกการตั้งค่าแล้ว (รอบแจ้งเตือน: ${tgTimes.length > 0 ? tgTimes.join(', ') : '-'} น.)`, 'success');
+        }
+
+        // ==========================================
+        // Google Sheet Integration
+        // ==========================================
+        async function saveLastRecordToSheet() {
+            if (!lastRecord) {
+                showMessage('ยังไม่มีรายการล่าสุดให้บันทึก', 'warning');
+                return;
+            }
+            if (!appSettings.sheetUrl) {
+                showMessage('กรุณาตั้งค่า Google Apps Script URL ในโหมดเจ้าหน้าที่ก่อน', 'warning');
+                return;
+            }
+            await sendRecordToGoogleSheet(lastRecord);
+        }
+
+        async function sendRecordToGoogleSheet(record) {
             try {
-                await fetch(appSettings.gasUrl, {
+                await fetch(appSettings.sheetUrl, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(currentRecord)
+                    body: JSON.stringify(record)
                 });
-                const target = parkingLogs.find(item => item.id === currentRecord.id);
-                if (target) target.synced = true;
+                record.savedToSheet = true;
                 localStorage.setItem('parkingLogs', JSON.stringify(parkingLogs));
                 renderHistoryTable();
-                showMessage(`บันทึกทะเบียน ${currentRecord.plate} (${currentRecord.statusText}) ลง Google Sheet สำเร็จ`, 'success');
+                showMessage(`ส่งข้อมูล ${record.plate} ไปยัง Google Sheet แล้ว`, 'success');
             } catch (err) {
-                renderHistoryTable();
-                showMessage('เกิดข้อผิดพลาดในการส่งข้อมูลไปยัง Google Sheet: ' + err.message);
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = '<i data-lucide="sheet" class="w-4 h-4"></i> บันทึกลง Google Sheet (ฟรี/เสียเงิน)';
-                lucide.createIcons();
+                showMessage('ไม่สามารถเชื่อมต่อ Google Sheet ได้', 'error');
             }
         }
 
-        // แสดงตารางประวัติการบันทึก
-        function renderHistoryTable() {
-            const tbody = document.getElementById('history-tbody');
+        // ==========================================
+        // Telegram Auto Report
+        // ==========================================
+        function checkTelegramSchedule() {
+            if (!appSettings.tgEnable) return;
+            const times = Array.isArray(appSettings.tgTimes) ? appSettings.tgTimes : [];
+            if (times.length === 0) return;
+
             const now = new Date();
-            const todayKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-            const todayLogs = parkingLogs.filter(l => l.dateKey === todayKey);
+            const todayKey = formatDateInput(now);
+            const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-            let freeCount = 0;
-            let paidCount = 0;
-            let totalAmount = 0;
+            if (!appSettings.sentSlots) appSettings.sentSlots = {};
+            const slotKey = `${todayKey}_${currentTime}`;
 
-            todayLogs.forEach(item => {
-                if (item.fee > 0) paidCount++; else freeCount++;
-                totalAmount += item.fee;
-            });
+            if (times.includes(currentTime) && !appSettings.sentSlots[slotKey]) {
+                appSettings.sentSlots[slotKey] = true;
+                localStorage.setItem('parkingSettings', JSON.stringify(appSettings));
+                sendTelegramSummaryNow(true);
+            }
+        }
 
-            document.getElementById('log-count').textContent = todayLogs.length;
-            document.getElementById('log-free-count').textContent = freeCount;
-            document.getElementById('log-paid-count').textContent = paidCount;
-            document.getElementById('log-total-amount').textContent = totalAmount.toLocaleString();
+        function updateAutoReportStatus() {
+            const dot = document.getElementById('auto-status-dot');
+            const text = document.getElementById('auto-status-text');
+            if (!dot || !text) return;
 
-            if (todayLogs.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-gray-400">ยังไม่มีรายการบันทึกในวันนี้</td></tr>';
+            const now = new Date();
+            const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const times = Array.isArray(appSettings.tgTimes) ? appSettings.tgTimes : [];
+
+            if (!appSettings.tgEnable) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+                text.textContent = `ส่งรายงานอัตโนมัติ: ปิดอยู่ (เวลาปัจจุบัน ${currentTime} น.)`;
                 return;
             }
-
-            tbody.innerHTML = todayLogs.map(item => `
-                <tr class="hover:bg-gray-50">
-                    <td class="py-2 pr-3 text-gray-500">${item.timestamp.split(' ')[1] || item.timestamp}</td>
-                    <td class="py-2 px-3 font-medium text-gray-900">${item.plate}</td>
-                    <td class="py-2 px-3 text-gray-600">${item.type}</td>
-                    <td class="py-2 px-3 text-gray-600">${item.duration}</td>
-                    <td class="py-2 px-3 text-right font-semibold ${item.fee > 0 ? 'text-amber-600' : 'text-blue-600'}">${item.fee > 0 ? item.fee.toLocaleString() + ' บาท' : 'ฟรี'}</td>
-                    <td class="py-2 pl-3 text-center">
-                        <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${item.synced ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'}">
-                            ${item.synced ? 'ส่งแล้ว' : 'ในเครื่อง'}
-                        </span>
-                    </td>
-                </tr>
-            `).join('');
-        }
-
-        // ส่งสรุปรายงานค่าจอดรถลง Telegram
-        async function sendTelegramSummaryNow() {
             if (!appSettings.tgToken || !appSettings.tgChatId) {
-                openSettingsModal();
-                showMessage('กรุณากรอก Telegram Bot Token และ Chat ID ก่อนส่งรายงาน');
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+                text.textContent = 'ส่งรายงานอัตโนมัติ: กรุณาใส่ Bot Token และ Chat ID';
+                return;
+            }
+            const nextTime = times.find(t => t > currentTime) || times[0] || '-';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+            text.textContent = `ส่งอัตโนมัติเปิดอยู่ • รอบถัดไป ${nextTime} น. (ปัจจุบัน ${currentTime} น.)`;
+        }
+
+        async function sendTelegramSummaryNow(isAuto = false) {
+            if (!appSettings.tgToken || !appSettings.tgChatId) {
+                if (!isAuto) {
+                    openSettingsModal();
+                    showMessage('กรุณากรอก Telegram Bot Token และ Chat ID ก่อนส่งรายงาน', 'warning');
+                }
                 return;
             }
 
             const now = new Date();
-            const todayKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+            const todayKey = formatDateInput(now);
             const todayLogs = parkingLogs.filter(l => l.dateKey === todayKey);
-
-            let freeCount = 0;
-            let paidCount = 0;
-            let totalAmount = 0;
-            todayLogs.forEach(item => {
-                if (item.fee > 0) paidCount++; else freeCount++;
-                totalAmount += item.fee;
-            });
+            const freeCount = todayLogs.filter(l => l.amount === 0).length;
+            const paidCount = todayLogs.filter(l => l.amount > 0).length;
+            const totalAmount = todayLogs.reduce((sum, l) => sum + Number(l.amount || 0), 0);
 
             const message = [
-                `📊 สรุปรายงานค่าจอดรถประจำวัน (${todayKey})`,
+                isAuto ? `⏰ [ส่งอัตโนมัติตามรอบเวลา]` : `📊 สรุปรายงานค่าจอดรถประจำวัน`,
+                `📅 วันที่: ${todayKey}`,
                 `🚗 รถเข้า-ออกทั้งหมด: ${todayLogs.length} คัน`,
                 `✅ จอดฟรี: ${freeCount} คัน`,
                 `💰 เสียเงิน: ${paidCount} คัน`,
                 `💵 ยอดเงินรวมสุทธิ: ${totalAmount.toLocaleString()} บาท`,
-                `🕒 ส่งรายงานเมื่อ: ${now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false })} น.`
+                `🕒 ส่งรายงานเมื่อ: ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} น.`
             ].join('\n');
 
             try {
@@ -1088,53 +1056,59 @@ function sendDailyTelegramReport() {
                 });
                 const data = await res.json();
                 if (data.ok) {
-                    appSettings.lastSentDate = todayKey;
-                    localStorage.setItem('parkingSettings', JSON.stringify(appSettings));
-                    showMessage('ส่งสรุปรายงานค่าจอดรถไปยัง Telegram เรียบร้อยแล้ว', 'success');
+                    showMessage(isAuto ? 'ส่งรายงานอัตโนมัติเข้า Telegram แล้ว' : 'ส่งสรุปรายงานเข้า Telegram สำเร็จ', 'success');
                 } else {
-                    showMessage('ส่ง Telegram ไม่สำเร็จ: ' + (data.description || 'ตรวจสอบ Token / Chat ID'));
+                    showMessage(`ส่ง Telegram ไม่สำเร็จ: ${data.description || 'ตรวจสอบ Token/Chat ID'}`, 'error');
                 }
             } catch (err) {
-                showMessage('เกิดข้อผิดพลาดในการเชื่อมต่อ Telegram API: ' + err.message);
+                showMessage('เกิดข้อผิดพลาดในการส่ง Telegram', 'error');
             }
         }
 
-        // ตรวจสอบเวลาเพื่อส่งรายงานอัตโนมัติตามเวลาที่กำหนด
-        function checkTelegramSchedule() {
-            if (!appSettings.tgEnable) return;
-            const times = Array.isArray(appSettings.tgTimes) && appSettings.tgTimes.length > 0
-                ? appSettings.tgTimes
-                : (appSettings.tgTime ? [appSettings.tgTime] : []);
-            if (times.length === 0) return;
+        // ==========================================
+        // Apps Script Template
+        // ==========================================
+        function loadAppsScriptTemplate() {
+            const code = `const SHEET_NAME = 'ParkingLogs';
+const TG_TOKEN = 'ใส่_BOT_TOKEN_ที่นี่';
+const TG_CHAT_ID = 'ใส่_CHAT_ID_ที่นี่';
 
-            const now = new Date();
-            const todayKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-            const currentTime = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+function doPost(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.appendRow(['วันที่', 'เลขที่', 'ทะเบียน', 'เวลาเข้า', 'เวลาออก', 'ระยะเวลา', 'เงื่อนไข', 'เลขคูปอง', 'ยอดเงิน', 'สถานะ']);
+  }
+  const d = JSON.parse(e.postData.contents);
+  sheet.appendRow([d.dateKey, d.receiptNo, d.plate, d.inTime, d.outTime, d.duration, d.condition, d.coupons || '-', d.amount, d.amount == 0 ? 'จอดฟรี' : 'เสียเงิน']);
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+}
 
-            if (!appSettings.sentSlots) appSettings.sentSlots = {};
-            const slotKey = `${todayKey}_${currentTime}`;
-
-            if (times.includes(currentTime) && !appSettings.sentSlots[slotKey]) {
-                appSettings.sentSlots[slotKey] = true;
-                localStorage.setItem('parkingSettings', JSON.stringify(appSettings));
-                sendTelegramSummaryNow();
-            }
+function sendDailySummaryToTelegram() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  if (!sheet) return;
+  const rows = sheet.getDataRange().getValues().slice(1);
+  const today = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd');
+  const todayRows = rows.filter(r => r[0] === today);
+  const free = todayRows.filter(r => Number(r[8]) === 0).length;
+  const paid = todayRows.length - free;
+  const total = todayRows.reduce((s, r) => s + Number(r[8] || 0), 0);
+  const msg = '⏰ สรุปค่าจอดรถ (' + today + ')\\nทั้งหมด: ' + todayRows.length + ' คัน\\nฟรี: ' + free + ' | เสียเงิน: ' + paid + '\\nยอดรวม: ' + total + ' บาท';
+  UrlFetchApp.fetch('https://api.telegram.org/bot' + TG_TOKEN + '/sendMessage', {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({ chat_id: TG_CHAT_ID, text: msg })
+  });
+}`;
+            document.getElementById('apps-script-code').value = code;
         }
 
-        // ล้างข้อมูลฟอร์มทั้งหมด
-        function resetForm() {
-            hideMessage();
-            document.getElementById('license-plate').value = '';
-            setDefaultDateTimes();
-            document.querySelector('input[name="discount-type"][value="none"]').checked = true;
-            toggleCouponSection();
-            
-            const list = document.getElementById('coupon-list');
-            list.innerHTML = '';
-            addCouponField();
-
-            document.getElementById('receipt-empty').classList.remove('hidden');
-            document.getElementById('receipt-content').classList.add('hidden');
+        function copyAppsScript() {
+            const textarea = document.getElementById('apps-script-code');
+            textarea.select();
+            document.execCommand('copy');
+            showMessage('คัดลอกโค้ด Google Apps Script แล้ว', 'success');
         }
     </script>
 </body>

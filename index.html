@@ -105,22 +105,57 @@
                         </div>
                     </div>
 
+                    <!-- ประเภทรถ -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-2">ประเภทรถ</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="relative flex items-center gap-3 p-3.5 rounded-2xl border border-slate-200 cursor-pointer hover:bg-blue-50/40 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/60">
+                                <input type="radio" name="vehicle-type" value="car" checked onchange="updateRateLabels()" class="text-blue-600 focus:ring-blue-500">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="car" class="w-5 h-5 text-blue-600"></i>
+                                    <span class="text-sm font-semibold text-slate-800">รถยนต์</span>
+                                </div>
+                            </label>
+                            <label class="relative flex items-center gap-3 p-3.5 rounded-2xl border border-slate-200 cursor-pointer hover:bg-blue-50/40 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/60">
+                                <input type="radio" name="vehicle-type" value="motorcycle" onchange="updateRateLabels()" class="text-blue-600 focus:ring-blue-500">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="bike" class="w-5 h-5 text-emerald-600"></i>
+                                    <span class="text-sm font-semibold text-slate-800">รถจักรยานยนต์</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
                     <!-- วัน-เวลาเข้า (24 ชม.) -->
                     <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200/70 space-y-3">
                         <div class="flex items-center justify-between">
                             <span class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
                                 <i data-lucide="log-in" class="w-4 h-4 text-emerald-600"></i>
-                                วัน-เวลาเข้า (24 ชม.)
+                                วัน-เวลาเข้า (พิมพ์หรือเลือกได้ • 24 ชม.)
                             </span>
                             <button type="button" onclick="setNow('in')" class="text-xs text-blue-600 hover:underline font-medium">ใช้เวลาปัจจุบัน</button>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                            <input type="date" id="in-date" required class="sm:col-span-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                            <div class="sm:col-span-2 flex items-center gap-2">
-                                <select id="in-hour" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
-                                <span class="font-bold text-slate-400">:</span>
-                                <select id="in-minute" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
-                                <span class="text-xs text-slate-500 shrink-0">น.</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                            <div class="sm:col-span-6 relative flex items-center">
+                                <input type="text" id="in-date-text" required placeholder="วว/ดด/ปปปป" maxlength="10"
+                                    oninput="autoFormatDateInput(this)"
+                                    class="w-full pl-3.5 pr-10 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 tracking-wide focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                <button type="button" onclick="openNativeDatePicker('in-date-picker')" title="เลือกจากปฏิทิน"
+                                    class="absolute right-2.5 p-1 text-slate-500 hover:text-blue-600 rounded-lg transition-colors">
+                                    <i data-lucide="calendar" class="w-4 h-4"></i>
+                                </button>
+                                <input type="date" id="in-date-picker" onchange="syncDateFromPicker('in')"
+                                    class="sr-only" tabindex="-1" aria-hidden="true">
+                            </div>
+                            <div class="sm:col-span-6 flex items-center gap-2">
+                                <input type="text" id="in-hour" list="hour-options" required placeholder="ชม." maxlength="2"
+                                    oninput="sanitizeTimePart(this, 23)"
+                                    class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-center text-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                <span class="font-bold text-slate-500">:</span>
+                                <input type="text" id="in-minute" list="minute-options" required placeholder="นาที" maxlength="2"
+                                    oninput="sanitizeTimePart(this, 59)"
+                                    class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-center text-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                <span class="text-xs font-medium text-slate-500 shrink-0">น.</span>
                             </div>
                         </div>
                     </div>
@@ -130,20 +165,38 @@
                         <div class="flex items-center justify-between">
                             <span class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
                                 <i data-lucide="log-out" class="w-4 h-4 text-rose-500"></i>
-                                วัน-เวลาออก (24 ชม.)
+                                วัน-เวลาออก (พิมพ์หรือเลือกได้ • 24 ชม.)
                             </span>
                             <button type="button" onclick="setNow('out')" class="text-xs text-blue-600 hover:underline font-medium">ใช้เวลาปัจจุบัน</button>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                            <input type="date" id="out-date" required class="sm:col-span-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                            <div class="sm:col-span-2 flex items-center gap-2">
-                                <select id="out-hour" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
-                                <span class="font-bold text-slate-400">:</span>
-                                <select id="out-minute" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
-                                <span class="text-xs text-slate-500 shrink-0">น.</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                            <div class="sm:col-span-6 relative flex items-center">
+                                <input type="text" id="out-date-text" required placeholder="วว/ดด/ปปปป" maxlength="10"
+                                    oninput="autoFormatDateInput(this)"
+                                    class="w-full pl-3.5 pr-10 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 tracking-wide focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                <button type="button" onclick="openNativeDatePicker('out-date-picker')" title="เลือกจากปฏิทิน"
+                                    class="absolute right-2.5 p-1 text-slate-500 hover:text-blue-600 rounded-lg transition-colors">
+                                    <i data-lucide="calendar" class="w-4 h-4"></i>
+                                </button>
+                                <input type="date" id="out-date-picker" onchange="syncDateFromPicker('out')"
+                                    class="sr-only" tabindex="-1" aria-hidden="true">
+                            </div>
+                            <div class="sm:col-span-6 flex items-center gap-2">
+                                <input type="text" id="out-hour" list="hour-options" required placeholder="ชม." maxlength="2"
+                                    oninput="sanitizeTimePart(this, 23)"
+                                    class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-center text-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                <span class="font-bold text-slate-500">:</span>
+                                <input type="text" id="out-minute" list="minute-options" required placeholder="นาที" maxlength="2"
+                                    oninput="sanitizeTimePart(this, 59)"
+                                    class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-center text-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                <span class="text-xs font-medium text-slate-500 shrink-0">น.</span>
                             </div>
                         </div>
                     </div>
+
+                    <!-- Datalist สำหรับเลือกชั่วโมงและนาที -->
+                    <datalist id="hour-options"></datalist>
+                    <datalist id="minute-options"></datalist>
 
                     <!-- เงื่อนไขตราประทับ -->
                     <div>
@@ -153,14 +206,14 @@
                                 <input type="radio" name="stamp" value="yes" checked class="mt-1 text-blue-600 focus:ring-blue-500">
                                 <div>
                                     <span class="block text-sm font-semibold text-slate-800">มีตราประทับ</span>
-                                    <span class="block text-xs text-slate-500">ฟรี 3 ชม. เกินคิด 20 บ./ชม.</span>
+                                    <span id="rate-label-stamp" class="block text-xs text-slate-500">ฟรี 3 ชม. เกินคิด 20 บ./ชม.</span>
                                 </div>
                             </label>
                             <label class="relative flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 cursor-pointer hover:bg-blue-50/40 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/60">
                                 <input type="radio" name="stamp" value="no" class="mt-1 text-blue-600 focus:ring-blue-500">
                                 <div>
                                     <span class="block text-sm font-semibold text-slate-800">ไม่มีตราประทับ</span>
-                                    <span class="block text-xs text-slate-500">ฟรี 15 นาที เกินคิด 50 บ./ชม.</span>
+                                    <span id="rate-label-nostamp" class="block text-xs text-slate-500">ฟรี 15 นาที เกินคิด 50 บ./ชม.</span>
                                 </div>
                             </label>
                         </div>
@@ -226,6 +279,10 @@
                         <div class="flex justify-between text-sm">
                             <span class="text-slate-500">ทะเบียนรถ</span>
                             <span id="res-plate" class="font-bold text-slate-900 text-base">-</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="text-slate-500">ประเภทรถ</span>
+                            <span id="res-vehicle-type" class="font-medium text-slate-700">-</span>
                         </div>
                         <div class="flex justify-between text-sm">
                             <span class="text-slate-500">เวลาเข้า</span>
@@ -502,28 +559,85 @@
             return `${y}-${m}-${d}`;
         }
 
-        // สร้างตัวเลือกชั่วโมง (00-23) และนาที (00-59)
+        // แปลง Date เป็น DD/MM/YYYY เพื่อให้มองเห็นชัดเจน
+        function formatDateDisplay(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${d}/${m}/${y}`;
+        }
+
+        // แปลงข้อความ DD/MM/YYYY เป็น YYYY-MM-DD สำหรับคำนวณ
+        function parseDisplayDateToISO(displayStr) {
+            const match = String(displayStr || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            if (!match) return null;
+            const d = Number(match[1]);
+            const m = Number(match[2]);
+            let y = Number(match[3]);
+            // รองรับกรณีผู้ใช้พิมพ์ปี พ.ศ. เช่น 2569 -> แปลงเป็น ค.ศ. 2026
+            if (y > 2400) y -= 543;
+            const testDate = new Date(y, m - 1, d);
+            if (testDate.getFullYear() !== y || testDate.getMonth() !== m - 1 || testDate.getDate() !== d) {
+                return null;
+            }
+            return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+
+        // จัดรูปแบบวันที่อัตโนมัติขณะพิมพ์ (เติม / ให้เอง)
+        function autoFormatDateInput(el) {
+            let digits = el.value.replace(/\D/g, '').slice(0, 8);
+            if (digits.length > 4) {
+                el.value = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+            } else if (digits.length > 2) {
+                el.value = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+            } else {
+                el.value = digits;
+            }
+        }
+
+        // ตรวจสอบตัวเลขชั่วโมง/นาทีขณะพิมพ์
+        function sanitizeTimePart(el, max) {
+            let val = el.value.replace(/\D/g, '').slice(0, 2);
+            if (val !== '' && Number(val) > max) val = String(max);
+            el.value = val;
+        }
+
+        // เปิดปฏิทินเมื่อกดไอคอน
+        function openNativeDatePicker(pickerId) {
+            const picker = document.getElementById(pickerId);
+            if (!picker) return;
+            if (typeof picker.showPicker === 'function') {
+                picker.showPicker();
+            } else {
+                picker.focus();
+                picker.click();
+            }
+        }
+
+        // ซิงค์ค่าจากปฏิทินมาใส่ช่องข้อความ DD/MM/YYYY
+        function syncDateFromPicker(type) {
+            const pickerVal = document.getElementById(`${type}-date-picker`).value;
+            if (!pickerVal) return;
+            const [y, m, d] = pickerVal.split('-');
+            document.getElementById(`${type}-date-text`).value = `${d}/${m}/${y}`;
+        }
+
+        // สร้างตัวเลือกชั่วโมง (00-23) และนาที (00-59) ใน datalist
         function populateTimeSelects() {
-            const hourIds = ['in-hour', 'out-hour'];
-            const minIds = ['in-minute', 'out-minute'];
-
-            hourIds.forEach(id => {
-                const el = document.getElementById(id);
-                el.innerHTML = '';
+            const hourList = document.getElementById('hour-options');
+            const minList = document.getElementById('minute-options');
+            if (hourList) {
+                hourList.innerHTML = '';
                 for (let h = 0; h < 24; h++) {
-                    const val = String(h).padStart(2, '0');
-                    el.innerHTML += `<option value="${val}">${val}</option>`;
+                    hourList.innerHTML += `<option value="${String(h).padStart(2, '0')}"></option>`;
                 }
-            });
-
-            minIds.forEach(id => {
-                const el = document.getElementById(id);
-                el.innerHTML = '';
+            }
+            if (minList) {
+                minList.innerHTML = '';
                 for (let m = 0; m < 60; m++) {
-                    const val = String(m).padStart(2, '0');
-                    el.innerHTML += `<option value="${val}">${val}</option>`;
+                    minList.innerHTML += `<option value="${String(m).padStart(2, '0')}"></option>`;
                 }
-            });
+            }
         }
 
         // ตั้งค่าวันเวลาเริ่มต้น (เข้า: ปัจจุบัน - 1 ชม., ออก: ปัจจุบัน)
@@ -531,18 +645,21 @@
             const now = new Date();
             const inTime = new Date(now.getTime() - 60 * 60 * 1000);
 
-            document.getElementById('in-date').value = formatDateInput(inTime);
+            document.getElementById('in-date-text').value = formatDateDisplay(inTime);
+            document.getElementById('in-date-picker').value = formatDateInput(inTime);
             document.getElementById('in-hour').value = String(inTime.getHours()).padStart(2, '0');
             document.getElementById('in-minute').value = String(inTime.getMinutes()).padStart(2, '0');
 
-            document.getElementById('out-date').value = formatDateInput(now);
+            document.getElementById('out-date-text').value = formatDateDisplay(now);
+            document.getElementById('out-date-picker').value = formatDateInput(now);
             document.getElementById('out-hour').value = String(now.getHours()).padStart(2, '0');
             document.getElementById('out-minute').value = String(now.getMinutes()).padStart(2, '0');
         }
 
         function setNow(type) {
             const now = new Date();
-            document.getElementById(`${type}-date`).value = formatDateInput(now);
+            document.getElementById(`${type}-date-text`).value = formatDateDisplay(now);
+            document.getElementById(`${type}-date-picker`).value = formatDateInput(now);
             document.getElementById(`${type}-hour`).value = String(now.getHours()).padStart(2, '0');
             document.getElementById(`${type}-minute`).value = String(now.getMinutes()).padStart(2, '0');
         }
@@ -603,15 +720,31 @@
             const codes = [];
             const seen = new Set();
             for (const input of inputs) {
-                const val = input.value.trim();
+                const val = input.value.trim().toUpperCase();
                 if (!val) continue;
-                if (seen.has(val.toUpperCase())) {
-                    return { error: `พบเลขคูปองซ้ำกัน: "${val}" กรุณาตรวจสอบอีกครั้ง` };
+                if (seen.has(val)) {
+                    return { error: `พบเลขคูปองซ้ำกัน: ${val}`, codes: [] };
                 }
-                seen.add(val.toUpperCase());
+                seen.add(val);
                 codes.push(val);
             }
-            return { codes };
+            return { error: null, codes };
+        }
+
+        // อัปเดตข้อความอัตราค่าบริการตามประเภทรถที่เลือก
+        function updateRateLabels() {
+            const vehicleType = document.querySelector('input[name="vehicle-type"]:checked')?.value || 'car';
+            const stampLabel = document.getElementById('rate-label-stamp');
+            const noStampLabel = document.getElementById('rate-label-nostamp');
+            if (!stampLabel || !noStampLabel) return;
+
+            if (vehicleType === 'motorcycle') {
+                stampLabel.textContent = 'ฟรี 3 ชม. เกินคิด 10 บ./ชม.';
+                noStampLabel.textContent = 'ฟรี 15 นาที เกินคิด 20 บ./ชม.';
+            } else {
+                stampLabel.textContent = 'ฟรี 3 ชม. เกินคิด 20 บ./ชม.';
+                noStampLabel.textContent = 'ฟรี 15 นาที เกินคิด 50 บ./ชม.';
+            }
         }
 
         // ==========================================
@@ -620,8 +753,29 @@
         async function handleCalculate(e) {
             e.preventDefault();
             const plate = document.getElementById('plate-number').value.trim().toUpperCase();
-            const inDateStr = `${document.getElementById('in-date').value}T${document.getElementById('in-hour').value}:${document.getElementById('in-minute').value}:00`;
-            const outDateStr = `${document.getElementById('out-date').value}T${document.getElementById('out-hour').value}:${document.getElementById('out-minute').value}:00`;
+            const vehicleType = document.querySelector('input[name="vehicle-type"]:checked')?.value || 'car';
+            const vehicleTypeText = vehicleType === 'motorcycle' ? 'รถจักรยานยนต์' : 'รถยนต์';
+
+            const inDateISO = parseDisplayDateToISO(document.getElementById('in-date-text').value);
+            const outDateISO = parseDisplayDateToISO(document.getElementById('out-date-text').value);
+            if (!inDateISO || !outDateISO) {
+                showMessage('กรุณากรอกวันที่ในรูปแบบ วว/ดด/ปปปป ให้ถูกต้อง (เช่น 29/12/2026)', 'error');
+                return;
+            }
+
+            const inHour = String(document.getElementById('in-hour').value || '0').padStart(2, '0');
+            const inMinute = String(document.getElementById('in-minute').value || '0').padStart(2, '0');
+            const outHour = String(document.getElementById('out-hour').value || '0').padStart(2, '0');
+            const outMinute = String(document.getElementById('out-minute').value || '0').padStart(2, '0');
+
+            // เติม 0 นำหน้ากลับเข้าช่องให้สวยงาม
+            document.getElementById('in-hour').value = inHour;
+            document.getElementById('in-minute').value = inMinute;
+            document.getElementById('out-hour').value = outHour;
+            document.getElementById('out-minute').value = outMinute;
+
+            const inDateStr = `${inDateISO}T${inHour}:${inMinute}:00`;
+            const outDateStr = `${outDateISO}T${outHour}:${outMinute}:00`;
 
             const inDate = new Date(inDateStr);
             const outDate = new Date(outDateStr);
@@ -659,6 +813,10 @@
             let conditionText = '';
             let detailText = '';
 
+            // อัตราค่าบริการตามประเภทรถ
+            const stampRate = vehicleType === 'motorcycle' ? 10 : 20;
+            const noStampRate = vehicleType === 'motorcycle' ? 20 : 50;
+
             if (coupons.length > 0) {
                 // ใช้คูปองจอดฟรี (1 ใบ = 24 ชม. = 1440 นาที)
                 const freeMinutes = coupons.length * 24 * 60;
@@ -673,39 +831,40 @@
                     detailText = `เกินสิทธิ์คูปอง ${excessHours} ชม. (ปัดเศษขึ้น) × 20 บาท = ${amount.toLocaleString()} บาท`;
                 }
             } else if (hasStamp) {
-                // มีตราประทับ: ฟรี 3 ชม. (180 นาที), เกินคิด 20 บ./ชม.
-                conditionText = 'มีตราประทับ';
+                // มีตราประทับ: ฟรี 3 ชม. (180 นาที)
+                conditionText = `มีตราประทับ (${vehicleTypeText})`;
                 if (totalMinutes <= 180) {
                     amount = 0;
-                    detailText = 'มีตราประทับ จอดไม่เกิน 3 ชั่วโมง จอดฟรี';
+                    detailText = `มีตราประทับ (${vehicleTypeText}) จอดไม่เกิน 3 ชั่วโมง จอดฟรี`;
                 } else {
                     const excessHours = Math.ceil((totalMinutes - 180) / 60);
-                    amount = excessHours * 20;
-                    detailText = `ฟรี 3 ชม.แรก ส่วนเกิน ${excessHours} ชม. × 20 บาท = ${amount.toLocaleString()} บาท`;
+                    amount = excessHours * stampRate;
+                    detailText = `ฟรี 3 ชม.แรก ส่วนเกิน ${excessHours} ชม. × ${stampRate} บาท = ${amount.toLocaleString()} บาท`;
                 }
             } else {
-                // ไม่มีตราประทับ: ฟรี 15 นาที, เกินคิด 50 บ./ชม.
-                conditionText = 'ไม่มีตราประทับ';
+                // ไม่มีตราประทับ: ฟรี 15 นาที
+                conditionText = `ไม่มีตราประทับ (${vehicleTypeText})`;
                 if (totalMinutes <= 15) {
                     amount = 0;
-                    detailText = 'จอดไม่เกิน 15 นาที จอดฟรี';
+                    detailText = `จอดไม่เกิน 15 นาที จอดฟรี`;
                 } else {
                     const totalHours = Math.ceil(totalMinutes / 60);
-                    amount = totalHours * 50;
-                    detailText = `เกิน 15 นาที คิดรวม ${totalHours} ชม. (ปัดเศษขึ้น) × 50 บาท = ${amount.toLocaleString()} บาท`;
+                    amount = totalHours * noStampRate;
+                    detailText = `เกิน 15 นาที คิดรวม ${totalHours} ชม. (ปัดเศษขึ้น) × ${noStampRate} บาท = ${amount.toLocaleString()} บาท`;
                 }
             }
 
             const now = new Date();
             const receiptNo = `PK${String(now.getFullYear()).slice(-2)}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${String(Math.floor(1000 + Math.random()*9000))}`;
-            const inFormatted = `${document.getElementById('in-date').value} ${document.getElementById('in-hour').value}:${document.getElementById('in-minute').value} น.`;
-            const outFormatted = `${document.getElementById('out-date').value} ${document.getElementById('out-hour').value}:${document.getElementById('out-minute').value} น.`;
+            const inFormatted = `${formatDateDisplay(inDate)} ${inHour}:${inMinute} น.`;
+            const outFormatted = `${formatDateDisplay(outDate)} ${outHour}:${outMinute} น.`;
 
             const record = {
                 id: Date.now(),
                 dateKey: formatDateInput(now),
                 receiptNo,
                 plate,
+                vehicleType: vehicleTypeText,
                 inTime: inFormatted,
                 outTime: outFormatted,
                 duration: durationText,
@@ -726,6 +885,7 @@
             document.getElementById('res-content').classList.remove('hidden');
             document.getElementById('res-receipt-no').textContent = `เลขที่: ${receiptNo}`;
             document.getElementById('res-plate').textContent = plate;
+            document.getElementById('res-vehicle-type').textContent = vehicleTypeText;
             document.getElementById('res-in').textContent = inFormatted;
             document.getElementById('res-out').textContent = outFormatted;
             document.getElementById('res-duration').textContent = durationText;
@@ -759,6 +919,7 @@
 
         function resetForm() {
             document.getElementById('parking-form').reset();
+            updateRateLabels();
             setDefaultDateTimes();
             document.getElementById('coupon-list').innerHTML = '';
             addCouponField();
@@ -790,7 +951,10 @@
 
             tbody.innerHTML = parkingLogs.slice(0, 30).map(log => `
                 <tr class="hover:bg-slate-50/80 transition-colors">
-                    <td class="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">${log.plate}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <div class="font-semibold text-slate-800">${log.plate}</div>
+                        <div class="text-xs text-slate-500">${log.vehicleType || 'รถยนต์'}</div>
+                    </td>
                     <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
                         <div>เข้า: ${log.inTime}</div>
                         <div>ออก: ${log.outTime}</div>

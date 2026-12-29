@@ -3,17 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบคำนวณค่าจอดรถอัจฉริยะ</title>
+    <title>ระบบคำนวณค่าจอดรถ</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Prompt & Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body {
-            font-family: 'Prompt', 'Inter', sans-serif;
-            background: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+            font-family: 'Prompt', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
             min-height: 100vh;
         }
         @media print {
@@ -431,8 +431,15 @@
                     </h4>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Google Apps Script Web App URL</label>
-                        <input type="url" id="setting-sheet-url" placeholder="https://script.google.com/macros/s/....../exec"
-                            class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="url" id="setting-sheet-url" placeholder="https://script.google.com/macros/s/....../exec"
+                                class="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <button type="button" onclick="testGoogleSheetConnection()"
+                                class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-xl shadow-sm transition-colors shrink-0 inline-flex items-center justify-center gap-1.5">
+                                <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                                ทดสอบส่งข้อมูล
+                            </button>
+                        </div>
                     </div>
                     <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                         <input type="checkbox" id="setting-auto-save" class="rounded text-emerald-600 focus:ring-emerald-500">
@@ -1122,10 +1129,11 @@
 
         async function sendRecordToGoogleSheet(record) {
             try {
+                // ใช้ text/plain เพื่อหลีกเลี่ยง CORS Preflight ที่ทำให้ Google Apps Script ไม่รับค่า
                 await fetch(appSettings.sheetUrl, {
                     method: 'POST',
                     mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(record)
                 });
                 record.savedToSheet = true;
@@ -1133,7 +1141,40 @@
                 renderHistoryTable();
                 showMessage(`ส่งข้อมูล ${record.plate} ไปยัง Google Sheet แล้ว`, 'success');
             } catch (err) {
-                showMessage('ไม่สามารถเชื่อมต่อ Google Sheet ได้', 'error');
+                showMessage('ไม่สามารถเชื่อมต่อ Google Sheet ได้ กรุณาตรวจสอบ URL', 'error');
+            }
+        }
+
+        // ทดสอบส่งข้อมูลตัวอย่างไปยัง Google Sheet
+        async function testGoogleSheetConnection() {
+            const url = document.getElementById('setting-sheet-url').value.trim();
+            if (!url || !url.includes('script.google.com')) {
+                showMessage('กรุณากรอก Google Apps Script Web App URL ให้ถูกต้อง', 'warning');
+                return;
+            }
+            const now = new Date();
+            const testRecord = {
+                dateKey: formatDateInput(now),
+                receiptNo: 'TEST-001',
+                plate: 'ทดสอบระบบ',
+                vehicleType: 'รถยนต์',
+                inTime: `${formatDateDisplay(now)} 00:00 น.`,
+                outTime: `${formatDateDisplay(now)} 00:10 น.`,
+                duration: '10 นาที',
+                condition: 'ทดสอบการเชื่อมต่อ',
+                coupons: '-',
+                amount: 0
+            };
+            try {
+                await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(testRecord)
+                });
+                showMessage('ส่งข้อมูลทดสอบแล้ว! กรุณาเปิดดูใน Google Sheet (แถวใหม่ชื่อ "ทดสอบระบบ")', 'success');
+            } catch (err) {
+                showMessage('เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบการ Deploy เป็น Anyone', 'error');
             }
         }
 
@@ -1238,15 +1279,31 @@ const TG_TOKEN = 'ใส่_BOT_TOKEN_ที่นี่';
 const TG_CHAT_ID = 'ใส่_CHAT_ID_ที่นี่';
 
 function doPost(e) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(SHEET_NAME);
-  if (!sheet) {
-    sheet = ss.insertSheet(SHEET_NAME);
-    sheet.appendRow(['วันที่', 'เลขที่', 'ทะเบียน', 'เวลาเข้า', 'เวลาออก', 'ระยะเวลา', 'เงื่อนไข', 'เลขคูปอง', 'ยอดเงิน', 'สถานะ']);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName(SHEET_NAME);
+    if (!sheet) {
+      sheet = ss.insertSheet(SHEET_NAME);
+      sheet.appendRow(['วันที่', 'เลขที่', 'ทะเบียน', 'ประเภทรถ', 'เวลาเข้า', 'เวลาออก', 'ระยะเวลา', 'เงื่อนไข', 'เลขคูปอง', 'ยอดเงิน', 'สถานะ']);
+    }
+    const d = JSON.parse(e.postData.contents);
+    sheet.appendRow([
+      d.dateKey || '',
+      d.receiptNo || '',
+      d.plate || '',
+      d.vehicleType || 'รถยนต์',
+      d.inTime || '',
+      d.outTime || '',
+      d.duration || '',
+      d.condition || '',
+      d.coupons || '-',
+      Number(d.amount || 0),
+      Number(d.amount || 0) === 0 ? 'จอดฟรี' : 'เสียเงิน'
+    ]);
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() })).setMimeType(ContentService.MimeType.JSON);
   }
-  const d = JSON.parse(e.postData.contents);
-  sheet.appendRow([d.dateKey, d.receiptNo, d.plate, d.inTime, d.outTime, d.duration, d.condition, d.coupons || '-', d.amount, d.amount == 0 ? 'จอดฟรี' : 'เสียเงิน']);
-  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
 }
 
 function sendDailySummaryToTelegram() {
@@ -1255,9 +1312,9 @@ function sendDailySummaryToTelegram() {
   const rows = sheet.getDataRange().getValues().slice(1);
   const today = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd');
   const todayRows = rows.filter(r => r[0] === today);
-  const free = todayRows.filter(r => Number(r[8]) === 0).length;
+  const free = todayRows.filter(r => Number(r[9]) === 0).length;
   const paid = todayRows.length - free;
-  const total = todayRows.reduce((s, r) => s + Number(r[8] || 0), 0);
+  const total = todayRows.reduce((s, r) => s + Number(r[9] || 0), 0);
   const msg = '⏰ สรุปค่าจอดรถ (' + today + ')\\nทั้งหมด: ' + todayRows.length + ' คัน\\nฟรี: ' + free + ' | เสียเงิน: ' + paid + '\\nยอดรวม: ' + total + ' บาท';
   UrlFetchApp.fetch('https://api.telegram.org/bot' + TG_TOKEN + '/sendMessage', {
     method: 'post',
